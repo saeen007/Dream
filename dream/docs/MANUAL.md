@@ -1,4 +1,4 @@
-# D.R.E.A.M manual (layer 5: the interface)
+# D.R.E.A.M manual (layer 6: songs, scenes, DREAM)
 
 ## The intro
 At power-on the night falls on a distant planet: stars, the sun rising over a neon grid, two moons, the astronaut, then the D.R.E.A.M logo. Press any key or button to skip it.
@@ -12,6 +12,9 @@ At power-on the night falls on a distant planet: stars, the sun rising over a ne
 | ENV | The sound of the pad and the bass |
 | FX | The FX bus: delay, reverb, tape, sends, NIGHT |
 | ARP | The arp and the keys' sound |
+| REC | DREAM: roll a song idea (REC again there: roll) |
+| SAVE | Tap: save the song. Hold: SONGS (8 slots). SAVE lights when the song has changes not saved |
+| OCT- / OCT+ | The scene before / after (A INTRO, B VERSE, C CHORUS, D BREAK); while playing, on the next bar |
 | GLO | SYSTEM: CPU, dropouts, cores, voices, flash, boots; the scanlines and the frame rate. GLO again: HOME |
 | PRESET | HOME and the drum grid: the groove (NIGHT DRIVE, CHILL HOP, DREAM POP, SLOW JAM, OUTRUN, VAPOR, SUNSET, EMPTY). The chords: the progression |
 | SELECT | The drum grid: the drum. The chords: the slot. The sound: PAD, BASS or KEYS |
@@ -25,6 +28,24 @@ The grid rolls a line a beat, the sun pulses on every kick and the astronaut's v
 | K2 | Swing, 0-60 % |
 | K3 | Kit: LINN, DMX, DREAM 808 |
 | K4 | The drums' level |
+
+**SEL held on HOME:** the first five white keys mute or unmute DRUMS, BASS, PAD, KEYS, ARP (their lights show what plays; a muted part's light is struck through); the next four white keys jump to scene A, B, C, D. A muted part plays no new notes; what is sounding rings out.
+
+## Songs and scenes
+A song is everything you hear: tempo, swing, key, the sounds, the FX, the kits, and four scenes. A **scene** is a section: its drum pattern, its chords, the bass's and the pad's patterns, the arp's mode and which parts are muted. Change anything and it belongs to the scene you're in. The HOME panel shows the scenes (the one playing lit, the one coming blinking). A new song has NIGHT DRIVE in all four: A without drums, bass and arp, B without the arp, C with everything, D without drums.
+
+**SONGS (hold SAVE):** eight slots. SELECT chooses one, SAVE saves the song there, EDIT loads it, REC starts a new song. The song you last saved or loaded comes back at power-on.
+
+## DREAM (REC)
+Rolls a song idea: key and tempo, chords, drums, bass, pad, keys and arp, and writes the four scenes as intro, verse, chorus and break (it starts playing, on the chorus). **REC** or **PRESET** rolls again.
+
+- **White keys 1-6** lock KEY, CHORDS, DRUMS, BASS, PAD, KEYS: a locked part stays as it is when you roll (lit keys show the locks).
+- **K1 MOOD**: NIGHT (slow, dark, minor), DREAM (lush 7ths and 9ths), SUNNY (brighter, faster, city pop), DRIVE (outrun: driving, minor).
+- **K2 BUSY**: how much happens (ghost hats, shaker, 16th arps, stabs, 8-chord progressions).
+- **K3 BRIGHT**: more colour in the chords (9ths, 11ths), brighter filters and keys.
+- **K4 SWING**: the groove's swing.
+
+SAVE when you like it: a roll is only kept once saved.
 
 ## The drum grid (SEQ)
 - **White keys** (16): the selected drum's steps, on / off. Hold **SEL** and press a white key for an accent (louder).
@@ -104,4 +125,4 @@ Every part sends to one tape delay and one reverb; the whole mix then goes throu
 
 Each drum sends its own share (the snare and the clap the most, the kick hardly). When the tempo changes, the delay glides to its new time, like tape.
 
-Patterns, chords, sounds and FX aren't saved yet (that comes with songs in layer 6): they are lost at power-off.
+Everything here is part of the song: SAVE keeps it.

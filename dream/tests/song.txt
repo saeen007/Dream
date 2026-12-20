@@ -1,0 +1,86 @@
+# D.R.E.A.M layer 6: mutes, scenes on the bar, DREAM rolls with locks, saving a song across a power cycle, SONGS
+wait 400
+tap SEL
+wait 300
+expect scene 2
+expect mutes 0
+tap PLAY
+wait 300
+press SEL
+wait 30
+key 0 down
+wait 30
+key 0 up
+wait 30
+release SEL
+wait 50
+expect mutes 1
+shot home_muted.png
+press SEL
+key 0 down
+wait 30
+key 0 up
+release SEL
+wait 50
+expect mutes 0
+tap OCT-
+wait 100
+expect scene 2
+wait 2700
+expect scene 1
+expect mutes 16
+tap PLAY
+wait 100
+tap REC
+wait 100
+expect stage 8
+key 0 down
+wait 30
+key 0 up
+wait 50
+tap REC
+wait 300
+expect rolls 1
+expect key 0
+expect running 1
+expect scene 2
+shot dream.png
+turn PRESET 1
+wait 300
+expect rolls 2
+expect key 0
+wav rolled.wav
+wait 5300
+wavstop
+tap PLAY
+wait 100
+tap OCT-
+wait 100
+expect scene 1
+expect mutes 16
+tap SAVE
+wait 300
+expect dirty 0
+power
+wait 400
+tap SEL
+wait 300
+expect songslot 0
+expect scene 1
+expect mutes 16
+expect key 0
+expect dirty 0
+press SAVE
+wait 800
+release SAVE
+wait 100
+expect stage 9
+turn SELECT 1
+wait 50
+tap SAVE
+wait 300
+expect songslot 1
+shot songs.png
+tap EDIT
+wait 100
+expect songslot 1

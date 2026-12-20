@@ -248,7 +248,7 @@ static int arp_notes(uint32_t abs_step, int8_t *out)   /* the notes to walk: the
         return n;
     }
     {
-        const chord_t *c = &hx.ch[(abs_step / NSTEP) % hx.len];
+        const chord_t *c = &hx.ch[chord_at(abs_step)];
         int root = (int)((hx.key + c->root) % 12u);
         for (int i = 0; i < 5 && Q_IV[c->q][i] >= 0; i++) pcs[np++] = root + Q_IV[c->q][i];
         for (int o = 0; o < arp.oct; o++)
@@ -268,7 +268,7 @@ static int arp_notes(uint32_t abs_step, int8_t *out)   /* the notes to walk: the
 static void arp_block(void)
 {
     kev_n = 0;
-    if (arp.mode == AM_OFF)
+    if (arp.mode == AM_OFF || (mutes & (M_ARP | M_KEY)))
         return;
     for (uint32_t e = 0; e < ev_n; e++) {
         uint32_t abs = ev_abs[e], every = AR_STEPS[arp.rate % NAR];

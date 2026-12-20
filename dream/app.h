@@ -12,8 +12,12 @@ void app_splash(void);
 #define APP_BLOCK 256u                   /* frames per audio block: 5.8 ms at 44.1 kHz */
 
 /* the store: the app's settings, the panel calibration (the platform's) and Bluetooth's slot (kept for later layers) */
-enum { OBJ_SETTINGS, OBJ_PANEL, OBJ_BLE, OBJ_NOBJ };
-#define APP_STORE_MAP {0xFC000u, 0xDC000u, 0xDE000u}
+enum { OBJ_SETTINGS, OBJ_PANEL, OBJ_BLE, OBJ_SONG0, OBJ_SONG1, OBJ_SONG2, OBJ_SONG3, OBJ_SONG4, OBJ_SONG5, OBJ_SONG6,
+       OBJ_SONG7, OBJ_NOBJ };
+/* eight songs, 8 KiB each (an A/B pair of sectors) */
+#define APP_STORE_MAP {0xFC000u, 0xDC000u, 0xDE000u, 0xDA000u, 0xD8000u, 0xD6000u, 0xD4000u, 0xD2000u, 0xD0000u, \
+                       0xCE000u, 0xCC000u}
+#define FM1B_ERASE_SLICED 1             /* a save's erase in 1 ms windows: the sound plays on */
 
 /* the contract: the platform calls these */
 void app_init(void);

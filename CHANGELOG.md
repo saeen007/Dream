@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7 (layer 6: songs, scenes, DREAM)
+- Songs: everything you hear, with four scenes (A INTRO, B VERSE, C CHORUS, D BREAK). Eight song slots in the flash (SAVE: save; hold SAVE: SONGS; EDIT there: load; REC there: new); the last one comes back at power-on. Saving no longer silences the sound (the erase runs in 1 ms slices).
+- Scenes: OCT- / OCT+, or SEL + white keys 6-9 on HOME; while playing they change on the next bar. Each scene has its drums, chords, bass and pad patterns, arp mode and mutes.
+- Mutes: SEL + white keys 1-5 on HOME (DRUMS, BASS, PAD, KEYS, ARP); muted parts stop playing new notes and ring out.
+- DREAM (REC): rolls key and tempo, chords (12 progression shapes, coloured by BRIGHT), drums (a groove, varied by BUSY), bass, pad and keys/arp; locks per part; MOOD (NIGHT, DREAM, SUNNY, DRIVE), BUSY, BRIGHT, SWING. A roll writes the four scenes as a song.
+- The chords now carry a length and a push (played at their defaults, one bar and none, until they get their controls) and the scenes a chord rhythm row (for later).
+
 ## 0.6 (layer 5: the interface)
 - Every page's title in the logo's chrome lettering (Audiowide), with a neon glow.
 - CRT scanlines, and a glitch when you change pages.

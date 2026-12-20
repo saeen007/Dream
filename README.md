@@ -5,7 +5,7 @@ It is a pocket groovebox for coming up with song ideas and playing them live.
 
 ![The D.R.E.A.M intro](dream/docs/img/intro.png)
 
-> Status: **layer 5 (the interface)**: every sound engine and FX, plus the synthwave interface (chrome titles, scanlines, the living HOME scene, SYSTEM).
+> Status: **layer 6 (songs, scenes, DREAM)**: every engine and FX, the synthwave interface, songs with four scenes, mutes, eight song slots and the DREAM generator.
 > what changed in [CHANGELOG.md](CHANGELOG.md), the controls in [dream/docs/MANUAL.md](dream/docs/MANUAL.md).
 
 ## The idea

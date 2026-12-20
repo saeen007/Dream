@@ -14,7 +14,8 @@ static const char *const NOTE_NAME[12] = {"C", "Db", "D", "Eb", "E", "F", "F#", 
 enum { V_CLOSE, V_OPEN, V_WIDE, NVOICING };
 static const char *const VOICING_NAME[NVOICING] = {"CLOSE", "OPEN", "WIDE"};
 
-typedef struct { uint8_t root, q; } chord_t;    /* root: 0..11 above the key */
+typedef struct { uint8_t root, q, len, push; } chord_t;   /* root: 0..11 above the key; len: its steps (0: a bar);
+                                                          * push: it comes 0..2 sixteenths early */
 static struct {
     uint8_t key, len, voicing, prog;              /* key 0..11 (C..B), 4 or 8 chords, the spread, the bank's number */
     chord_t ch[8];
@@ -39,6 +40,24 @@ static void prog_load(int p)
     hx.len = PROG[p].len;
     for (int i = 0; i < 8; i++)
         hx.ch[i] = i < hx.len ? PROG[p].ch[i] : PROG[p].ch[i % hx.len];
+}
+
+static uint32_t chord_steps(int i) { return hx.ch[i].len ? hx.ch[i].len : NSTEP; }
+static uint32_t prog_steps(void)                     /* the progression's length in steps: its chords' lengths added */
+{
+    uint32_t t = 0;
+    for (int i = 0; i < hx.len; i++) t += chord_steps(i);
+    return t ? t : NSTEP;
+}
+/* the chord playing at a step since PLAY: each starts at its place, its push earlier */
+static int chord_at(uint32_t abs_step)
+{
+    uint32_t L = prog_steps(), pos = abs_step % L, start[8], st = 0;
+    for (int i = 0; i < hx.len; i++) { start[i] = st; st += chord_steps(i); }
+    if (hx.ch[0].push && pos >= L - hx.ch[0].push) return 0;            /* the first, pushed over the loop's end */
+    for (int i = hx.len - 1; i >= 1; i--)
+        if (pos + hx.ch[i].push >= start[i]) return i;
+    return 0;
 }
 
 static void harmony_defaults(void)

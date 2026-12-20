@@ -302,15 +302,22 @@ static void harmony_step(uint32_t abs_step)
 {
     uint32_t k = abs_step % NSTEP;
     char rc = RPAT[arr.rpat].s[k], bc = BPAT[arr.bpat].s[k];
-    if (k == 0)
-        chord_take((int)((abs_step / NSTEP) % hx.len));
+    {   /* a new chord (on its step, or pushed early): the pad takes it, a held bass moves to its root */
+        int c = chord_at(abs_step);
+        if (abs_step == 0 || c != chord_now) {
+            chord_take(c);
+            if (rc != 'x' && arr.rpat != NRPAT - 1 && !(mutes & M_PAD)) pad_chord(chord_notes, chord_nn, 0);
+            if (bc != 'x' && bc != 'o' && bv.note >= 0 && bv.stage < 3 && !(mutes & M_BAS))
+                bass_on(bass_root_now + 12 * ((int)bs[BS_OCT] - 1));
+        }
+    }
     if (pat.on[D_KICK] >> k & 1u)
         pump = 0.0f;                                   /* the kick: the pad ducks */
-    if (rc == 'x') {
+    if (rc == 'x' && !(mutes & M_PAD)) {
         pad_chord(chord_notes, chord_nn, k != 0);
         pad_gate_left = RPAT[arr.rpat].gate ? (int32_t)(step_len(abs_step) * (float)RPAT[arr.rpat].gate / 100.0f) : 0;
     }
-    if (bc == 'x' || bc == 'o') {
+    if ((bc == 'x' || bc == 'o') && !(mutes & M_BAS)) {
         int note = bass_root_now + (bc == 'o' ? 12 : 0) + 12 * ((int)bs[BS_OCT] - 1);
         bass_on(note);
         bv.gate_left = BPAT[arr.bpat].s[(k + 1) % NSTEP] == '=' ? -1 : (int32_t)(step_len(abs_step) * 0.72f);
@@ -336,6 +343,13 @@ static void synths_block(float *bl, float *br, float *bb, uint32_t n)   /* the p
         vl_np = 0;
     }
     last_run = clk.run;
+    {   /* a part just muted: what it holds is let go (and rings out) */
+        static uint8_t last_mutes;
+        uint8_t m = mutes, newly = (uint8_t)(m & ~last_mutes);
+        if (newly & M_PAD) pv_release_owner(1);
+        if (newly & M_BAS) bass_off();
+        last_mutes = m;
+    }
     if (audition_req >= 0 && !clk.run) {               /* the chords page: hear a slot */
         chord_take(audition_req);
         pad_chord(chord_notes, chord_nn, 1);

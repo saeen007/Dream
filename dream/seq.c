@@ -55,6 +55,8 @@ static float step_len(uint32_t step)   /* samples in a step: a 16th, the off one
 
 static void step_play(uint32_t k)       /* the render: a step's hits */
 {
+    if (mutes & M_DRM)
+        return;
     for (int s = 0; s < NDRUM; s++)
         if (pat.on[s] >> k & 1u) {
             drum_hit(s, (pat.acc[s] >> k & 1u) ? 1.0f : 0.72f);
@@ -92,6 +94,7 @@ static uint16_t ev_at[MAX_EV];
 static uint32_t ev_abs[MAX_EV];             /* the step's number since PLAY */
 static uint8_t ev_step[MAX_EV], ev_n;
 
+static void scene_switch_at_bar(uint32_t abs_step);   /* (song.c) */
 static void clk_block(uint32_t n)       /* the render, first: the steps that fall in this block */
 {
     uint32_t i = 0;
@@ -101,6 +104,7 @@ static void clk_block(uint32_t n)       /* the render, first: the steps that fal
         if (c == 0) {                   /* a step falls here */
             uint32_t k = clk.steps % NSTEP;
             clk.step = (uint8_t)k;
+            scene_switch_at_bar(clk.steps);   /* a scene asked for begins at a bar */
             if (ev_n < MAX_EV) { ev_at[ev_n] = (uint16_t)i; ev_step[ev_n] = (uint8_t)k; ev_abs[ev_n] = clk.steps; ev_n++; }
             clk.to_next += step_len(clk.steps);
             clk.steps++;
