@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4 (layer 3: the FX bus)
+## 0.4 (layer 3: the FX bus) - tested on an old-chip FM-1: CPU ~30 % with everything, XRUN 0
 - Tape delay: ping-pong, synced to the tempo (1/16 .. 1/2, dotted), darkened and softly saturated repeats, gliding like tape when the tempo changes.
 - Reverb: a four-line feedback delay network at half rate (dark, cheap), size, damping, pre-delay.
 - Tape stage on the mix: drive, wow and flutter, hiss (off by default), age (the top rolled off).
