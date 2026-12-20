@@ -5,7 +5,7 @@ It is a pocket groovebox for coming up with song ideas and playing them live.
 
 ![The D.R.E.A.M intro](dream/docs/img/intro.png)
 
-> Status: **layer 0 (skeleton)**: the boot intro and a test page. The plan is in [docs/PLAN.md](docs/PLAN.md),
+> Status: **layer 1 (drums and clock)**: the intro, the drums, the clock and the drum grid. The plan is in [docs/PLAN.md](docs/PLAN.md),
 > what changed in [CHANGELOG.md](CHANGELOG.md), the controls in [dream/docs/MANUAL.md](dream/docs/MANUAL.md).
 
 ## The idea

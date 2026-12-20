@@ -1,0 +1,39 @@
+# D.R.E.A.M layer 1: the clock, the drums, the grid
+wait 400
+tap SEL
+wait 100
+expect stage 1
+expect running 0
+tap PLAY
+wav beat.wav
+wait 2450
+expect running 1
+expect kicks 4
+shot home_playing.png
+tap SEQ
+wait 100
+expect stage 2
+shot seq.png
+key 2 down
+wait 40
+key 2 up
+wait 40
+expect kick_bits 4371
+turn PRESET 1
+wait 100
+expect groove 1
+shot seq_groove2.png
+turn K1 8
+wait 50
+expect bpm 100
+wait 2000
+wavstop
+tap PLAY
+wait 100
+expect running 0
+tap HOME
+wait 100
+expect stage 1
+tap GLO
+wait 100
+shot diag.png

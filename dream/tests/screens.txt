@@ -1,8 +1,13 @@
-# The manual's screenshots (dream/docs/img): ./build.sh host, then
+# The manual's screenshots (dream/docs/img): ./sync.sh host, then
 #   dream/build/host/dream_host dream/tests/screens.txt dream/docs/img
 wait 1300
 shot sunrise.png
 wait 2700
 shot intro.png
 wait 2000
-shot test.png
+tap PLAY
+wait 1200
+shot home.png
+tap SEQ
+wait 300
+shot drums.png

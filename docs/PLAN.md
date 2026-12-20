@@ -53,3 +53,17 @@ Motion: grid scrolls at tempo, sun pulses with the kick, stars twinkle, moons dr
 ## Open items
 - Firmware identity (`FM-1_...`), unique and different from AFTAB's `FM-1_77`.
 - CPU budget per voice, measured on the device.
+
+## Publishing on The Firmware Hub (at 1.0)
+Rules: https://thefirmwarehub.com (the maker's guide). Checklist:
+- [x] Open source, `LICENSE` (GPL-3.0) in the repo root.
+- [x] Own identity: `FM-1_37326` (check it at https://thefirmwarehub.com/submit/#check before submitting).
+- [x] The update loader is in the package (fm1-base builds it in).
+- [ ] A GitHub **release** with `dream-X.Y.fwsc` attached (Junaid publishes it: this repo's automation can't make releases). A 0.x version is tagged beta.
+- [ ] Tested on a real FM-1: installed from stock V15 and from another firmware, and another firmware installs again from D.R.E.A.M. README says it doesn't read other firmwares' projects or samples.
+- [ ] `fmhub.json` in the repo root, default branch:
+      `{"what": "...150-280 chars, English, no links...", "author": "Junaid Syed", "kinds": ["groove"], "image": "dream/docs/img/intro.png", "color": "#FF2E97", "sounds": "<ask Junaid>"}`
+      plus `"play"` (browser emulator) and `"cheat"` (cheat sheet) once they exist, and `"verify"` from the submission mail.
+- [ ] `sounds`: ask Junaid to confirm (everything is synthesised in code; no samples).
+- [ ] Image: square 240-1024 px, PNG, <= 300 KB (the 240 x 240 screenshot fits).
+- [ ] Validate: `python3 -m json.tool fmhub.json`; then "Check your file" at https://thefirmwarehub.com/kb/#fmhub; then submit at https://thefirmwarehub.com/submit/.

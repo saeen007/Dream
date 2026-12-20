@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2 (layer 1: drums and clock)
+- Drums: 11 synthesised sounds in three kits (LINN, DMX, DREAM 808), with a gated-reverb snare and a shaker. Per-drum decay.
+- Clock: 16 steps, sample-accurate, tempo 60-160, swing; eight grooves to start from.
+- Drum grid (SEQ): white keys edit steps (SEL + key: accent), black keys play the drums.
+- The planet's grid rolls with the beat and its sun pulses on the kick. GLO shows the test panel.
+- Faster drums: cheap sine and soft clip, envelopes kept out of denormals (the kick went from ~15 to ~2.5 us a block).
+
 ## 0.1 (layer 0: skeleton)
 - Boot intro: stars, a rising striped sun, a neon grid rolling toward you, two moons, an astronaut on a ridge, and the chrome D.R.E.A.M logo dropping in letter by letter, over an Fmaj9 pad swell with bells. Any key skips it.
 - Test page: a boot counter saved to flash at every start (checks saving on both flash chips), the audio load and dropouts, and the keys playing a test pad. HOME replays the intro.
