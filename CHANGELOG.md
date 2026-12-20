@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2 (layer 1: drums and clock)
+## 0.2 (layer 1: drums and clock) - tested on an old-chip FM-1: CPU ~20-24 % with the beat, XRUN 0
 - Drums: 11 synthesised sounds in three kits (LINN, DMX, DREAM 808), with a gated-reverb snare and a shaker. Per-drum decay.
 - Clock: 16 steps, sample-accurate, tempo 60-160, swing; eight grooves to start from.
 - Drum grid (SEQ): white keys edit steps (SEL + key: accent), black keys play the drums.
