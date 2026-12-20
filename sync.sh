@@ -36,9 +36,14 @@ fonts() { export X0X_FONTSET=chakra X0X_FONT_DIRS="$APP/fonts"; }   # the screen
 build() {
   fonts
   rm -f "$OUT"
-  (cd "$FM1" && JIELI_TOOLCHAIN="${JIELI_TOOLCHAIN:-$HOME/.jieli/toolchain}" \
-     AC79_SDK="${AC79_SDK:-$HOME/fw-AC79_AIoT_SDK}" python3 tools/build.py dream)
-  [ -f "$OUT" ] || { echo "the build finished but $OUT is missing"; return 1; }
+  echo "building with JIELI_TOOLCHAIN=${JIELI_TOOLCHAIN:-$HOME/.jieli/toolchain} AC79_SDK=${AC79_SDK:-$HOME/fw-AC79_AIoT_SDK}"
+  if ! (cd "$FM1" && JIELI_TOOLCHAIN="${JIELI_TOOLCHAIN:-$HOME/.jieli/toolchain}" \
+          AC79_SDK="${AC79_SDK:-$HOME/fw-AC79_AIoT_SDK}" python3 tools/build.py dream 2>&1 | tee "$FM1/dream-build.log";
+        exit "${PIPESTATUS[0]}"); then
+    echo; echo "THE BUILD FAILED. The error is above (the whole output is in $FM1/dream-build.log)."
+    return 1
+  fi
+  [ -f "$OUT" ] || { echo "the build ended without $OUT (output: $FM1/dream-build.log)"; return 1; }
   echo "built: $OUT"
 }
 
