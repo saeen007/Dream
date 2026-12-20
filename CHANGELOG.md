@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3 (layer 2: chords, pad and bass)
+## 0.3 (layer 2: chords, pad and bass) - tested on an old-chip FM-1: CPU 18-22 % with every part playing
 - The chord track: 4 or 8 chords, one a bar, in a key; 14 chord types; voicings led from chord to chord (CLOSE, OPEN, WIDE); eight progressions (NIGHT DRIVE, SUNSET, DREAMY, NEON, MIDNIGHT, CITY POP, FLOAT, OUTRUN). A key on the chords page sets a slot's chord.
 - The pad: Juno-style (saw, pulse with PWM and a sub from one oscillator), a shared resonant filter opened at each chord, ADSR, drift, chorus I / II / I+II, and the kick's pump. Rhythms: HOLD, HALF, STABS, OFFBEAT.
 - The bass: saw, square and a sine sub, glide, its own filter envelope, drive; patterns 8THS, OFFBEAT, OCTAVES, ROOTS, 16THS, SYNC.
