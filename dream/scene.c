@@ -21,7 +21,7 @@ static inline uint16_t pack_dither(int32_t x, int32_t y, int32_t r, int32_t g, i
     return (uint16_t)((clamp(r5, 0, 31) << 11) | (clamp(g6, 0, 63) << 5) | clamp(b5, 0, 31));
 }
 
-static inline void unpack(uint16_t c, int32_t *r, int32_t *g, int32_t *b)
+static inline void px_unpack(uint16_t c, int32_t *r, int32_t *g, int32_t *b)
 {
     *r = (c >> 11) * 255 / 31;
     *g = ((c >> 5) & 63) * 255 / 63;
@@ -37,7 +37,7 @@ static inline void blend(int32_t x, int32_t y, int32_t r, int32_t g, int32_t b, 
         return;
     if (a > 256) a = 256;
     p = pix(x, y);
-    unpack(swap16(*p), &br, &bg, &bb);
+    px_unpack(swap16(*p), &br, &bg, &bb);
     *p = swap16(pack_dither(x, y, br + (((r - br) * a) >> 8), bg + (((g - bg) * a) >> 8), bb + (((b - bb) * a) >> 8)));
 }
 
@@ -49,7 +49,7 @@ static inline void glow(int32_t x, int32_t y, int32_t r, int32_t g, int32_t b, i
     if (a <= 0 || !in_strip(x, y))
         return;
     p = pix(x, y);
-    unpack(swap16(*p), &br, &bg, &bb);
+    px_unpack(swap16(*p), &br, &bg, &bb);
     *p = swap16(pack_dither(x, y, br + ((r * a) >> 8) > 255 ? 255 : br + ((r * a) >> 8),
                             bg + ((g * a) >> 8) > 255 ? 255 : bg + ((g * a) >> 8),
                             bb + ((b * a) >> 8) > 255 ? 255 : bb + ((b * a) >> 8)));

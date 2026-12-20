@@ -103,10 +103,10 @@ static const uint16_t LANE_C[NDRUM] = {RGB(255, 46, 151), RGB(228, 0, 255), RGB(
                                        RGB(255, 90, 170), RGB(255, 229, 59), RGB(0, 240, 255)};
 
 /* a panel of dark glass with a neon edge */
-static void panel(int32_t x0, int32_t y0, int32_t w, int32_t h, uint16_t edge)
+static void glass_panel(int32_t x0, int32_t y0, int32_t w, int32_t h, uint16_t edge)
 {
     int32_t er, eg, eb;
-    unpack(edge, &er, &eg, &eb);
+    px_unpack(edge, &er, &eg, &eb);
     for (int32_t y = y0; y < y0 + h; y++) {
         if (y < S0 || y >= S0 + SH) continue;
         for (int32_t x = x0; x < x0 + w; x++) {
@@ -120,7 +120,7 @@ static void panel(int32_t x0, int32_t y0, int32_t w, int32_t h, uint16_t edge)
 static void box(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c, int32_t a)
 {
     int32_t r, g, b;
-    unpack(c, &r, &g, &b);
+    px_unpack(c, &r, &g, &b);
     for (int32_t j = y; j < y + h; j++)
         for (int32_t i = x; i < x + w; i++)
             blend(i, j, r, g, b, a);
@@ -197,7 +197,7 @@ static void draw_diag_panel(void)
     int32_t x, px0 = 10, py0 = 158;
     uint32_t cpu = plat_cpu_pct();
     char t[48];
-    panel(px0, py0, 220, 76, C_CYAN);
+    glass_panel(px0, py0, 220, 76, C_CYAN);
     cv_text(px0 + 8, py0 + 4, &FONT_XS, "TEST", C_YELLOW);
     cv_text(px0 + 70, py0 + 4, &FONT_XS, "GLO: BACK", C_LAV);
     cv_text(px0 + 8, py0 + 20, &FONT_XS, "FLASH", C_LAV);
@@ -224,7 +224,7 @@ static void draw_home_panel(uint32_t now)
 {
     int32_t px0 = 10, py0 = 158, k;
     char t[48];
-    panel(px0, py0, 220, 76, C_MAG);
+    glass_panel(px0, py0, 220, 76, C_MAG);
     if (now < ui.msg_until) {                                     /* a message for a moment */
         cv_text(px0 + 8, py0 + 4, &FONT_XS, ui.msg[0], C_YELLOW);
         cv_text(px0 + 12 + text_w(&FONT_XS, ui.msg[0]), py0 + 4, &FONT_XS, ui.msg[1], C_INK);
