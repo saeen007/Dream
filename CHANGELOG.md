@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6 (layer 5: the interface)
+- Every page's title in the logo's chrome lettering (Audiowide), with a neon glow.
+- CRT scanlines, and a glitch when you change pages.
+- HOME: a light for each part (DRM BAS PAD KEY ARP) that flashes as it plays; the astronaut's visor glints at every chord change.
+- SYSTEM (GLO): CPU, dropouts, cores, voices, flash and boots, and two saved settings: scanlines and frame rate (30 / 20 / 15).
+- The version on the intro.
+
 ## 0.5 (layer 4: keys and arp)
 - KEYS: a four-operator FM engine, six voices, eight sounds (DX RHODES, GLASS EP, BELLS, MARIMBA, CRYSTAL, KALIMBA, PLUCK, SOFT BRASS); BRIGHT, DECAY, TAIL, DETUNE, VIB, ATTACK, SPREAD, LEVEL. It renders on the second core with the drums; envelopes at a control rate and fixed-point phases make it about a third cheaper than the first version.
 - ARP (the ARP button): walks the chord track's notes (or the keys held on its page) UP, DOWN, UP-DN, RANDOM or as CHORD stabs, at 1/4, 1/8 or 1/16, over 1-3 octaves, with a gate; a piano roll of the last two bars.

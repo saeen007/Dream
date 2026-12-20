@@ -1,4 +1,4 @@
-# D.R.E.A.M manual (layer 4: keys and arp)
+# D.R.E.A.M manual (layer 5: the interface)
 
 ## The intro
 At power-on the night falls on a distant planet: stars, the sun rising over a neon grid, two moons, the astronaut, then the D.R.E.A.M logo. Press any key or button to skip it.
@@ -12,12 +12,12 @@ At power-on the night falls on a distant planet: stars, the sun rising over a ne
 | ENV | The sound of the pad and the bass |
 | FX | The FX bus: delay, reverb, tape, sends, NIGHT |
 | ARP | The arp and the keys' sound |
-| GLO | The test panel (flash, CPU, dropouts, voices, 1 or 2 cores); GLO again to go back |
+| GLO | SYSTEM: CPU, dropouts, cores, voices, flash, boots; the scanlines and the frame rate. GLO again: HOME |
 | PRESET | HOME and the drum grid: the groove (NIGHT DRIVE, CHILL HOP, DREAM POP, SLOW JAM, OUTRUN, VAPOR, SUNSET, EMPTY). The chords: the progression |
 | SELECT | The drum grid: the drum. The chords: the slot. The sound: PAD, BASS or KEYS |
 
 ## The planet (HOME)
-The grid rolls a line a beat and the sun pulses on every kick. The panel shows the chords (the one playing lit) and the bar. The keys play the pad over the beat.
+The grid rolls a line a beat, the sun pulses on every kick and the astronaut's visor glints at every chord. The panel shows the chords (the one playing lit), the bar, and a light for each part (DRM, BAS, PAD, KEY, ARP) that flashes as it plays. The keys play the pad over the beat.
 
 | Knob | On HOME |
 |---|---|
@@ -65,6 +65,14 @@ One chord a bar, 4 or 8 of them, in a key. The pad plays them (its voicing stays
 | BASS FILTER | CUTOFF | RES | ENV | F.DECAY |
 | BASS AMP | ATTACK | DECAY | SUSTAIN | RELEASE |
 | BASS OUT | DRIVE | OCTAVE | - | LEVEL |
+
+## SYSTEM (GLO)
+| Knob | |
+|---|---|
+| K1 | SCAN: the CRT scanlines on / off |
+| K2 | FRAMES: the screen's frames a second, 30, 20 or 15 (fewer leave more time to the rest) |
+
+These two are saved when you leave the page.
 
 ## The arp (ARP)
 The arp plays the KEYS sound: the chord track's notes, walked one at a time (or all together, CHORD), over 1 to 3 octaves from LOW up. **Hold keys on this page while it plays** and it walks your notes instead (HELD shows at the top). Stopped, the keys play the KEYS sound. The screen is a piano roll of the last two bars. **PRESET** chooses the sound: DX RHODES, GLASS EP, BELLS, MARIMBA, CRYSTAL, KALIMBA, PLUCK, SOFT BRASS.

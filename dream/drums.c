@@ -101,6 +101,7 @@ typedef struct {
 } drum_v;
 static drum_v dv[NDRUM];
 static volatile uint32_t kick_count;
+static volatile uint32_t act_n[5];             /* what has played, counted (DRM BAS PAD KEY ARP): the HOME lights */
 static volatile uint8_t drum_req[NDRUM];   /* the main loop's hits (keys, a knob's audition), played by the render */   /* kicks played: the sun pulses on each (the screen reads it) */
 
 /* cheap and good enough for drums: a sine from a phase 0..1 (error ~0.1 %) and a soft clip (tanh-like) */

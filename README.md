@@ -5,7 +5,7 @@ It is a pocket groovebox for coming up with song ideas and playing them live.
 
 ![The D.R.E.A.M intro](dream/docs/img/intro.png)
 
-> Status: **layer 4 (keys and arp)**: the intro, the drums, the chord track, the pad, the bass, the FM keys and arp, delay, reverb and tape. The plan is in [docs/PLAN.md](docs/PLAN.md),
+> Status: **layer 5 (the interface)**: every sound engine and FX, plus the synthwave interface (chrome titles, scanlines, the living HOME scene, SYSTEM).
 > what changed in [CHANGELOG.md](CHANGELOG.md), the controls in [dream/docs/MANUAL.md](dream/docs/MANUAL.md).
 
 ## The idea

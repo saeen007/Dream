@@ -56,8 +56,10 @@ static float step_len(uint32_t step)   /* samples in a step: a 16th, the off one
 static void step_play(uint32_t k)       /* the render: a step's hits */
 {
     for (int s = 0; s < NDRUM; s++)
-        if (pat.on[s] >> k & 1u)
+        if (pat.on[s] >> k & 1u) {
             drum_hit(s, (pat.acc[s] >> k & 1u) ? 1.0f : 0.72f);
+            act_n[0]++;
+        }
 }
 
 /* the render: samples until the next step (the whole block when stopped); then the step itself */

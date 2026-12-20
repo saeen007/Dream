@@ -122,6 +122,7 @@ static void pad_chord(const int8_t *notes, int n, int retrig)
         if (!on) pv_start(notes[j], 1);
     }
     pf.fenv = 1.0f;                                   /* the filter opens at each chord */
+    act_n[2]++;
 }
 
 static float knob_s(uint8_t v, float lo, float hi) { return lo * fm_powf(hi / lo, (float)v / 100.0f); }   /* log, lo..hi */
@@ -232,7 +233,8 @@ static void bass_on(int note)
     bv.note = (int8_t)note;
     bv.stage = 0;
     bv.fenv = 1.0f;
-    scope_bi = 0;                                    /* the scope: this note from its start */
+    scope_bi = 0;
+    act_n[1]++;                                    /* the scope: this note from its start */
 }
 static void bass_off(void) { if (bv.note >= 0) bv.stage = 3; }
 

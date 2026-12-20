@@ -1,0 +1,31 @@
+# D.R.E.A.M layer 5: titles, scanlines, the glitch, the track lights, the SYSTEM page and its settings
+wait 400
+tap SEL
+wait 300
+tap PLAY
+wait 2200
+shot home_lights.png
+tap SEQ
+wait 60
+shot glitch.png
+wait 400
+shot drums_title.png
+tap GLO
+wait 300
+expect stage 7
+shot system.png
+turn K1 1
+wait 50
+tap GLO
+wait 300
+expect stage 1
+expect saved 1
+shot home_noscan.png
+power
+wait 400
+tap SEL
+wait 300
+tap GLO
+wait 200
+shot system_after_power.png
+expect stage 7

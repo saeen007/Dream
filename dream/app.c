@@ -5,12 +5,15 @@
  * host/plat_host.c), after the platform: gfx.c and announce.c are in scope. */
 #include "fastmath.h"
 #include "logo.h"
+#include "titles.h"
+#define DREAM_VERSION "0.6-DEV"
 
 /* ================================================================ settings === */
 #define SET_MAGIC 0x44524D31u            /* "DRM1" */
 typedef struct {
     uint32_t magic;
     uint32_t boots;                      /* starts counted and saved: the flash test */
+    uint8_t scan, fps, rsv[2];           /* scanlines on / off; frames a second: 0 30, 1 20, 2 15 */
 } settings_t;
 static settings_t set;
 static int8_t save_state;                /* 0 not yet, 1 saved, -1 the save failed */
@@ -19,9 +22,11 @@ static uint8_t loaded;                   /* 1: the settings came back from the f
 static void settings_load(void)
 {
     loaded = plat_store_load(OBJ_SETTINGS, &set, sizeof set) == (int)sizeof set && set.magic == SET_MAGIC;
-    if (!loaded) {
+    if (!loaded || set.scan > 1u || set.fps > 2u) {
         set.magic = SET_MAGIC;
-        set.boots = 0;
+        set.boots = loaded ? set.boots : 0;
+        set.scan = 1;
+        set.fps = 0;
     }
 }
 
@@ -207,11 +212,13 @@ static void mini_knob(int32_t cx, int32_t cy, int32_t r, int32_t v, uint16_t c)
 }
 
 /* ================================================================ the UI === */
-enum { ST_INTRO, ST_HOME, ST_SEQ, ST_CHORDS, ST_SOUND, ST_FX, ST_ARP };
+enum { ST_INTRO, ST_HOME, ST_SEQ, ST_CHORDS, ST_SOUND, ST_FX, ST_ARP, ST_SYS };
 static struct {
     uint8_t stage, diag, lane, page;              /* page: the grid's knob page (0 TUNE..LEVEL, 1 SNAP..PAN) */
     uint32_t audition_at;
-    uint8_t slot, cpage, spage, eng, last_grid, fpage, apage;   /* eng: PAD 0, BASS 1, KEYS 2 */   /* the chord slot, the chords' and sound's pages, PAD 0 / BASS 1 */
+    uint8_t slot, cpage, spage, eng, last_grid, fpage, apage, prev_stage, set_dirty;
+    uint32_t trans_at, frame, glint_at, act_seen[5], act_at[5];
+    uint8_t last_chord;   /* eng: PAD 0, BASS 1, KEYS 2 */   /* the chord slot, the chords' and sound's pages, PAD 0 / BASS 1 */
     uint32_t t0, last_draw, keys, btn;
     uint8_t chime_off, bell1, bell2;
     char msg[2][24];
@@ -223,6 +230,7 @@ static struct {
 #define T_TAG (T_LAND + 300u)
 #define T_END 5600u                      /* the intro hands over to the home screen */
 
+static void finish_strip(void);
 static const char TAGLINE[] = "DREAMWAVE  .  CHILLWAVE  .  SYNTHWAVE";
 
 void app_say(const char *a, const char *b)
@@ -268,35 +276,6 @@ static void home_start(void)
 }
 
 /* -------------------------------------------------------- the home panels */
-static void draw_diag_panel(void)
-{
-    int32_t x, px0 = 10, py0 = 158;
-    uint32_t cpu = plat_cpu_pct();
-    char t[48];
-    glass_panel(px0, py0, 220, 76, C_CYAN);
-    cv_text(px0 + 8, py0 + 4, &FONT_XS, "TEST", C_YELLOW);
-    cv_text(px0 + 70, py0 + 4, &FONT_XS, "GLO: BACK", C_LAV);
-    cv_text(px0 + 8, py0 + 20, &FONT_XS, "FLASH", C_LAV);
-    t[0] = 0;
-    if (save_state > 0) { cat(t, "SAVED  BOOT #"); catn(t, (int32_t)set.boots); }
-    else if (save_state < 0) cat(t, "SAVE FAILED");
-    else cat(t, "...");
-    cv_text(px0 + 56, py0 + 20, &FONT_XS, t, save_state < 0 ? RGB(255, 80, 80) : C_CYAN);
-    cv_text(px0 + 8, py0 + 36, &FONT_XS, "CPU", C_LAV);
-    for (x = 0; x < 90; x++) {
-        int32_t lit = (int32_t)(cpu > 100u ? 100u : cpu) * 90 / 100;
-        uint16_t c = x < lit ? (x < 54 ? C_CYAN : x < 72 ? C_ORANGE : C_PINK) : RGB(42, 14, 74);
-        if (x % 3 != 2)
-            box(px0 + 56 + x, py0 + 39, 1, 7, c, 256);
-    }
-    t[0] = 0; catn(t, (int32_t)cpu); cat(t, "%  XRUN "); catn(t, (int32_t)plat_xruns());
-    cv_text(px0 + 152, py0 + 36, &FONT_XS, t, C_INK);
-    cv_text(px0 + 8, py0 + 52, &FONT_XS, "VOICES", C_LAV);
-    t[0] = 0; cat(t, "PAD "); catn(t, pad_voices()); cat(t, " DRM "); catn(t, drums_on()); cat(t, " KEY "); catn(t, keys_voices());
-    cat(t, two_cores && plat_cpu2_on() ? "  2 CORES" : "  1 CORE");
-    cv_text(px0 + 56, py0 + 52, &FONT_XS, t, C_INK);
-}
-
 static void draw_home_panel(uint32_t now)
 {
     int32_t px0 = 10, py0 = 158, k;
@@ -325,7 +304,19 @@ static void draw_home_panel(uint32_t now)
         int on = clk.run && clk.step == k, beat = (k & 3) == 0;
         box(x, y, 10, 5, on ? C_CYAN : beat ? RGB(75, 22, 112) : RGB(42, 14, 74), 256);
     }
-    cv_text(px0 + 8, py0 + 56, &FONT_XS, "SEQ . ARP . ENV SOUND . FX", C_SOFT);
+    {   /* the parts: a light each, flashing as it plays */
+        static const char *const TR[5] = {"DRM", "BAS", "PAD", "KEY", "ARP"};
+        static const uint16_t TC[5] = {RGB(255, 46, 151), RGB(0, 240, 255), RGB(228, 0, 255), RGB(255, 138, 31), RGB(255, 229, 59)};
+        for (k = 0; k < 5; k++) {
+            int32_t x = px0 + 8 + k * 42, y = py0 + 58;
+            uint32_t age = now - ui.act_at[k];
+            int32_t a = age < 260u ? 256 - (int32_t)age * 180 / 260 : 76, r, g, b;
+            px_unpack(TC[k], &r, &g, &b);
+            disc((float)x + 4.0f, (float)y + 6.0f, 3.6f, r, g, b, a);
+            if (age < 260u) for (int q = 1; q < 4; q++) glow(x + 4, y + 6 - 4 - q, r, g, b, a / (q + 1));
+            cv_text(x + 11, y, &FONT_XS, TR[k], a > 120 ? TC[k] : RGB(150, 140, 190));
+        }
+    }
 }
 
 /* -------------------------------------------------------- the planet scene */
@@ -333,7 +324,8 @@ static void draw_scene(uint32_t t, uint32_t now, int home)
 {
     static uint32_t kicks_seen, kick_at;
     float light = home ? 1.0f : ease_out(ramp(t, 0, 900));
-    float pulse, glint = home ? 0.0f : fm_clampf(1.0f - fm_fabsf((float)t - (float)T_LAND) / 260.0f, 0.0f, 1.0f);
+    float pulse, glint = home ? fm_clampf(1.0f - (float)(now - ui.glint_at) / 300.0f, 0.0f, 1.0f)   /* a chord change */
+                              : fm_clampf(1.0f - fm_fabsf((float)t - (float)T_LAND) / 260.0f, 0.0f, 1.0f);
     float shine = t > T_LAND ? -30.0f + (float)(t - T_LAND) * 0.42f : -100.0f;
     uint32_t tl = t > T_LOGO ? t - T_LOGO : 0;
     if (kick_count != kicks_seen) { kicks_seen = kick_count; kick_at = now; }
@@ -369,13 +361,14 @@ static void draw_scene(uint32_t t, uint32_t now, int home)
             }
             if (t > 4000u && (now / 450u) & 1u)
                 text_c(224, &FONT_XS, "PRESS ANY KEY", C_YELLOW);
+            if (t > T_TAG)
+                cv_text(SW - 6 - text_w(&FONT_XS, "V" DREAM_VERSION), 224, &FONT_XS, "V" DREAM_VERSION, RGB(110, 96, 150));
         } else {
             cv_text((SW - text_w(&FONT_XS, TAGLINE)) / 2, 50, &FONT_XS, TAGLINE, C_CYAN);
-            if (S0 + SH > 158) {
-                if (ui.diag) draw_diag_panel();
-                else draw_home_panel(now);
-            }
+            if (S0 + SH > 158)
+                draw_home_panel(now);
         }
+        finish_strip();
         cv_blit(0, (uint32_t)S0);
     }
     S0 = 0;
@@ -389,39 +382,48 @@ static void draw_scene(uint32_t t, uint32_t now, int home)
 #define GCELL 13
 static const stop_t SEQ_SKY[] = {{0, 5, 4, 13}, {150, 42, 14, 74}, {256, 122, 28, 110}};
 
+/* the strip's last touch: CRT scanlines (every other row a little darker), and for 220 ms after a page change a
+ * glitch: some rows pushed sideways and tinted */
+static void finish_strip(void)
+{
+    uint32_t now = plat_ms(), since = now - ui.trans_at;
+    if (set.scan)
+        for (int32_t y = S0 | 1; y < S0 + SH; y += 2)
+            for (int32_t x = 0; x < SW; x++) {
+                uint16_t c = swap16(*pix(x, y));
+                uint32_t r = c >> 11, g = (c >> 5) & 63u, b = c & 31u;
+                r -= r >> 3; g -= g >> 3; b -= b >> 3;
+                *pix(x, y) = swap16((uint16_t)(r << 11 | g << 5 | b));
+            }
+    if (since < 220u) {
+        int32_t k = (int32_t)(220u - since) * 7 / 220;
+        for (int32_t y = S0; y < S0 + SH; y++) {
+            uint32_t h = (uint32_t)y * 2654435761u ^ ui.frame * 40503u;
+            int32_t dx;
+            uint16_t row[SW];
+            if ((int32_t)(h >> 27) >= k) continue;
+            dx = (int32_t)((h >> 8) % 17u) - 8;
+            for (int32_t x = 0; x < SW; x++) row[x] = *pix((x - dx + SW) % SW, y);
+            for (int32_t x = 0; x < SW; x++) *pix(x, y) = row[x];
+            for (int32_t x = 0; x < SW; x++)
+                if ((h >> 3) & 1u) glow(x, y, 0, 120, 140, 60); else glow(x, y, 140, 20, 80, 60);
+        }
+    }
+}
+
+static void header(int title, uint16_t tc, const char *sub);
 static void draw_seq(uint32_t now)
 {
     char t[48];
+    (void)now;
     for (S0 = 0; S0 < 240; S0 += SH) {
-        int32_t y, x, s, k, r, g, b;
+        int32_t s, k;
         cv_begin(SW, SH, C_BLACK);
         cv_oy = -S0;
         cv_y0 = 0;
         cv_y1 = SH;
-        for (y = S0; y < S0 + SH; y++) {                          /* night over the grid */
-            if (y < 36) grad(SEQ_SKY, 3, y * 256 / 36, &r, &g, &b);
-            else { r = 5; g = 4; b = 13; }
-            for (x = 0; x < SW; x++) *pix(x, y) = swap16(pack_dither(x, y, r, g, b));
-        }
-        if (S0 == 0) {                                            /* the header: a small striped sun, the title */
-            for (y = 6; y < 36; y++)
-                for (x = 196; x < 236; x++) {
-                    float dx = (float)x + 0.5f - 216.0f, dy = (float)y + 0.5f - 36.0f, d = fm_sqrtf(dx * dx + dy * dy);
-                    int32_t sr, sg, sb;
-                    grad(SUN, 3, (y - 16) * 256 / 20, &sr, &sg, &sb);
-                    if (d < 20.0f && !(y > 24 && (y - 24) % 4 < 1 + (y - 24) / 4)) blend(x, y, sr, sg, sb, 256);
-                }
-            box(0, 35, SW, 1, C_PINK, 256);
-            cv_text(8, 4, &FONT_B, "DRUMS", C_PINK);
-            cv_text(70, 6, &FONT_XS, clk.run ? "PLAYING" : "STOPPED", clk.run ? C_CYAN : C_SOFT);
-            if (now < ui.msg_until) {
-                cv_text(8, 21, &FONT_XS, ui.msg[0], C_YELLOW);
-                cv_text(12 + text_w(&FONT_XS, ui.msg[0]), 21, &FONT_XS, ui.msg[1], C_INK);
-            } else {
-                t[0] = 0; cat(t, GROOVE[tempo.groove].name); cat(t, "  .  "); catn(t, tempo.bpm); cat(t, " BPM");
-                cv_text(8, 21, &FONT_XS, t, C_LAV);
-            }
-        }
+        t[0] = 0; cat(t, GROOVE[tempo.groove].name); cat(t, "  .  "); catn(t, tempo.bpm); cat(t, " BPM");
+        header(T_DRUMS, C_PINK, t);
         if (clk.run)                                              /* the playhead */
             box(GX + clk.step * GCELL - 1, GY - 2, GCELL, NDRUM * GROW + 2, C_CYAN, 46);
         for (s = 0; s < NDRUM; s++) {
@@ -457,6 +459,7 @@ static void draw_seq(uint32_t now)
             box(228, 234, 4, 3, ui.page ? RGB(75, 22, 112) : C_INK, 256);   /* the page: two dots */
             box(234, 234, 4, 3, ui.page ? C_INK : RGB(75, 22, 112), 256);
         }
+        finish_strip();
         cv_blit(0, (uint32_t)S0);
     }
     S0 = 0;
@@ -464,31 +467,49 @@ static void draw_seq(uint32_t now)
 }
 
 /* ----------------------------------------------- the screens' common parts */
-static void header(const char *title, uint16_t tc, const char *sub)
+/* a page title in the logo's lettering: chrome from white through cyan to a dark line, then pink to gold, on a glow */
+static void draw_title(int32_t x0, int32_t y0, int ti, uint16_t glow_c)
+{
+    int32_t gr_, gg, gb, w = TITLE_W[ti];
+    const uint8_t *ink = TITLE_INK + TITLE_OFF[ti], *gl = TITLE_GLOW + TITLE_OFF[ti];
+    px_unpack(glow_c, &gr_, &gg, &gb);
+    for (int32_t y = 0; y < TITLE_H; y++) {
+        int32_t sy = y0 + y, r, g, b;
+        if (sy < S0 || sy >= S0 + SH) continue;
+        grad(CHROME, 8, (y - 3) * 256 / (TITLE_H - 6), &r, &g, &b);
+        for (int32_t x = 0; x < w; x++) {
+            int32_t i = y * w + x, ga = nib(gl, i), ia = nib(ink, i);
+            if (ga) glow(x0 + x, sy, gr_, gg, gb, ga * 12);
+            if (ia) blend(x0 + x, sy, r, g, b, ia * 17);
+        }
+    }
+}
+
+static void header(int title, uint16_t tc, const char *sub)
 {
     int32_t y, x, r, g, b;
     for (y = S0; y < S0 + SH; y++) {                               /* night over the page */
-        if (y < 36) grad(SEQ_SKY, 3, y * 256 / 36, &r, &g, &b);
+        if (y < 38) grad(SEQ_SKY, 3, y * 256 / 38, &r, &g, &b);
         else { r = 5; g = 4; b = 13; }
         for (x = 0; x < SW; x++) *pix(x, y) = swap16(pack_dither(x, y, r, g, b));
     }
     if (S0 != 0)
         return;
-    for (y = 6; y < 36; y++)                                       /* a small striped sun */
+    for (y = 6; y < 37; y++)                                       /* a small striped sun */
         for (x = 196; x < 236; x++) {
-            float dx = (float)x + 0.5f - 216.0f, dy = (float)y + 0.5f - 36.0f, d = fm_sqrtf(dx * dx + dy * dy);
+            float dx = (float)x + 0.5f - 216.0f, dy = (float)y + 0.5f - 37.0f, d = fm_sqrtf(dx * dx + dy * dy);
             int32_t sr, sg, sb;
-            grad(SUN, 3, (y - 16) * 256 / 20, &sr, &sg, &sb);
-            if (d < 20.0f && !(y > 24 && (y - 24) % 4 < 1 + (y - 24) / 4)) blend(x, y, sr, sg, sb, 256);
+            grad(SUN, 3, (y - 17) * 256 / 20, &sr, &sg, &sb);
+            if (d < 20.0f && !(y > 25 && (y - 25) % 4 < 1 + (y - 25) / 4)) blend(x, y, sr, sg, sb, 256);
         }
-    box(0, 35, SW, 1, tc, 256);
-    cv_text(8, 4, &FONT_B, title, tc);
-    cv_text(12 + text_w(&FONT_B, title), 6, &FONT_XS, clk.run ? "PLAYING" : "STOPPED", clk.run ? C_CYAN : C_SOFT);
+    box(0, 37, SW, 1, tc, 256);
+    draw_title(5, 0, title, tc);
+    cv_text(10 + TITLE_W[title], 5, &FONT_XS, clk.run ? "PLAYING" : "STOPPED", clk.run ? C_CYAN : C_SOFT);
     if (plat_ms() < ui.msg_until) {
-        cv_text(8, 21, &FONT_XS, ui.msg[0], C_YELLOW);
-        cv_text(12 + text_w(&FONT_XS, ui.msg[0]), 21, &FONT_XS, ui.msg[1], C_INK);
+        cv_text(8, 22, &FONT_XS, ui.msg[0], C_YELLOW);
+        cv_text(12 + text_w(&FONT_XS, ui.msg[0]), 22, &FONT_XS, ui.msg[1], C_INK);
     } else {
-        cv_text(8, 21, &FONT_XS, sub, C_LAV);
+        cv_text(8, 22, &FONT_XS, sub, C_LAV);
     }
 }
 
@@ -547,7 +568,7 @@ static void draw_chords(void)
     for (S0 = 0; S0 < 240; S0 += SH) {
         cv_begin(SW, SH, C_BLACK);
         cv_oy = -S0; cv_y0 = 0; cv_y1 = SH;
-        header("CHORDS", C_MAG, t);
+        header(T_CHORDS, C_MAG, t);
         for (int i = 0; i < 8; i++) {                             /* the cards */
             int32_t x = 6 + (i % 4) * 58, y = 42 + (i / 4) * 56, w = 54, h = 50;
             int used = i < hx.len, on = playing && i == chord_now, sel = i == ui.slot;
@@ -579,6 +600,7 @@ static void draw_chords(void)
                 }
         }
         footer(nm, pos, val, C_MAG, ui.cpage, 2);
+        finish_strip();
         cv_blit(0, (uint32_t)S0);
     }
     S0 = 0;
@@ -621,7 +643,7 @@ static void draw_sound(void)
     for (S0 = 0; S0 < 240; S0 += SH) {
         cv_begin(SW, SH, C_BLACK);
         cv_oy = -S0; cv_y0 = 0; cv_y1 = SH;
-        header(ENG_NAME[ui.eng], ec, t);
+        header(ui.eng == 2 ? T_KEYS : ui.eng ? T_BASS : T_PAD, ec, t);
         if (S0 < 124) {                                           /* the scope: the engine's last sound */
             const float *sc = ui.eng == 2 ? scope_keys : ui.eng ? scope_bass : scope_pad;
             uint32_t at = ui.eng == 2 ? scope_ki : ui.eng ? 110u : scope_i;
@@ -664,6 +686,7 @@ static void draw_sound(void)
             box(8, 191, 224, 1, C_PINK, 256);
         }
         footer(nm, pos, val, ec, ui.spage, ui.eng == 2 ? 2 : 4);
+        finish_strip();
         cv_blit(0, (uint32_t)S0);
     }
     S0 = 0;
@@ -701,7 +724,7 @@ static void draw_arp(void)
     for (S0 = 0; S0 < 240; S0 += SH) {
         cv_begin(SW, SH, C_BLACK);
         cv_oy = -S0; cv_y0 = 0; cv_y1 = SH;
-        header("ARP", C_YELLOW, t);
+        header(T_ARP, C_YELLOW, t);
         {   /* the last two bars as a piano roll: a lane a semitone over three octaves, the notes as glowing bars */
             int32_t y0 = 44, h = 144, lo = arp.base - 2, span = 12 * arp.oct + 4;
             for (int b = 0; b <= 32; b += 4)
@@ -720,6 +743,7 @@ static void draw_arp(void)
             box(8 + 32 * 7, y0, 1, h, C_CYAN, 200);              /* now */
         }
         footer(nm, pos, val, C_YELLOW, ui.apage, 2);
+        finish_strip();
         cv_blit(0, (uint32_t)S0);
     }
     S0 = 0;
@@ -749,7 +773,7 @@ static void draw_fx(void)
     for (S0 = 0; S0 < 240; S0 += SH) {
         cv_begin(SW, SH, C_BLACK);
         cv_oy = -S0; cv_y0 = 0; cv_y1 = SH;
-        header("FX", C_CYAN, t);
+        header(T_FX, C_CYAN, t);
         {   /* the vectorscope: the master's left against its right, turned 45 degrees, in a neon ring */
             float cx = 120.0f, cy = 116.0f, rad = 74.0f;
             for (float a = 0.0f; a < 6.2831853f; a += 0.02f) {
@@ -771,6 +795,56 @@ static void draw_fx(void)
             }
         }
         footer(nm, pos, val, C_CYAN, ui.fpage, NFXPAGE);
+        finish_strip();
+        cv_blit(0, (uint32_t)S0);
+    }
+    S0 = 0;
+    cv_oy = 0;
+}
+
+/* ------------------------------------------------------------ the system */
+static const char *const FPS_NAME[3] = {"30", "20", "15"};
+static void draw_sys(void)
+{
+    char t[48], val[4][12];
+    const char *nm[4] = {"SCAN", "FRAMES", "-", "-"};
+    int32_t pos[4] = {set.scan * 100, set.fps * 50, 0, 0};
+    uint32_t cpu = plat_cpu_pct();
+    for (int k = 0; k < 4; k++) val[k][0] = 0;
+    cat(val[0], set.scan ? "ON" : "OFF"); cat(val[1], FPS_NAME[set.fps]); cat(val[2], "-"); cat(val[3], "-");
+    t[0] = 0; cat(t, "V" DREAM_VERSION "  .  FM-1_37326");
+    for (S0 = 0; S0 < 240; S0 += SH) {
+        cv_begin(SW, SH, C_BLACK);
+        cv_oy = -S0; cv_y0 = 0; cv_y1 = SH;
+        header(T_SYSTEM, C_CYAN, t);
+        {
+            static const char *const LB[6] = {"CPU", "DROPOUTS", "CORES", "VOICES", "FLASH", "BOOTS"};
+            for (int r = 0; r < 6; r++) {
+                int32_t y = 46 + r * 24;
+                char v[40];
+                v[0] = 0;
+                box(8, y + 18, 224, 1, RGB(42, 14, 74), 256);
+                cv_text(10, y, &FONT_XS, LB[r], C_LAV);
+                if (r == 0) {
+                    for (int32_t x = 0; x < 100; x++) {
+                        int32_t lit = (int32_t)(cpu > 100u ? 100u : cpu);
+                        uint16_t c = x < lit ? (x < 60 ? C_CYAN : x < 80 ? C_ORANGE : C_PINK) : RGB(42, 14, 74);
+                        if (x % 3 != 2) box(84 + x, y + 3, 1, 8, c, 256);
+                    }
+                    catn(v, (int32_t)cpu); cat(v, "%");
+                    cv_text(196, y, &FONT_XS, v, C_INK);
+                    continue;
+                }
+                if (r == 1) { catn(v, (int32_t)plat_xruns()); }
+                else if (r == 2) { cat(v, two_cores && plat_cpu2_on() ? "2" : "1  (THE SECOND IS OFF)"); }
+                else if (r == 3) { cat(v, "PAD "); catn(v, pad_voices()); cat(v, "  BASS "); catn(v, bv.note >= 0); cat(v, "  DRM "); catn(v, drums_on()); cat(v, "  KEY "); catn(v, keys_voices()); }
+                else if (r == 4) { cat(v, save_state > 0 ? "SAVES" : save_state < 0 ? "SAVE FAILED" : "..."); }
+                else { catn(v, (int32_t)set.boots); }
+                cv_text(84, y, &FONT_XS, v, r == 4 && save_state < 0 ? RGB(255, 80, 80) : C_INK);
+            }
+        }
+        footer(nm, pos, val, C_CYAN, 0, 1);
+        finish_strip();
         cv_blit(0, (uint32_t)S0);
     }
     S0 = 0;
@@ -812,6 +886,11 @@ static void knob(int e, int32_t d)
             else if (e == EN_K3) { pd[PD_PUMP] = (uint8_t)clamp((int32_t)pd[PD_PUMP] + d * 2, 0, 100); catn(v, pd[PD_PUMP]); app_say("PUMP", v); }
             else { hx.len = hx.len == 4 ? 8 : 4; if (ui.slot >= hx.len) ui.slot = 0; catn(v, hx.len); cat(v, " CHORDS"); app_say("LENGTH", v); }
         }
+        return;
+    }
+    if (ui.stage == ST_SYS) {                                     /* the system's settings */
+        if (e == EN_K1) { set.scan ^= 1u; ui.set_dirty = 1; app_say("SCANLINES", set.scan ? "ON" : "OFF"); }
+        else if (e == EN_K2) { set.fps = (uint8_t)clamp((int32_t)set.fps + st, 0, 2); ui.set_dirty = 1; app_say("FRAMES", FPS_NAME[set.fps]); }
         return;
     }
     if (ui.stage == ST_ARP) {                                     /* the arp and the keys' sound */
@@ -918,7 +997,7 @@ static void input(void)
         if ((bdown >> B_EDIT & 1u) && ui.stage == ST_SOUND) { ui.spage = (uint8_t)((ui.spage + 1u) % (ui.eng == 2 ? 2u : 4u)); app_say("PAGE", PAGE_NAME[ui.spage]); }
         if ((bdown >> B_EDIT & 1u) && ui.stage == ST_SEQ) { ui.page ^= 1u; app_say("EDIT", ui.page ? "SNAP DRIVE GATE PAN" : "TUNE DECAY TONE LEVEL"); }
         if (bdown >> B_HOME & 1u) { if (ui.stage == ST_HOME) intro_start(); else ui.stage = ST_HOME; }
-        if (bdown >> B_GLO & 1u) { ui.stage = ST_HOME; ui.diag ^= 1u; }
+        if (bdown >> B_GLO & 1u) ui.stage = ui.stage == ST_SYS ? ST_HOME : ST_SYS;
         for (int e = 0; e < NE; e++) knob(e, plat_enc(e));
         for (uint32_t k = 0; k < NKEYS; k++) {
             uint32_t bit = 1u << k;
@@ -969,7 +1048,7 @@ static void input(void)
     }
     ui.keys = keys;
     ui.btn = btn;
-    leds = btn | (clk.run ? LED_PLAY_GREEN : 0u) | (ui.stage == ST_SEQ || ui.stage == ST_CHORDS ? 1u << B_SEQ : 0u) | (ui.stage == ST_SOUND ? 1u << B_ENV : 0u) | (ui.stage == ST_FX ? 1u << B_FX : 0u) | (ui.stage == ST_ARP ? 1u << B_ARP : 0u) | (ui.diag ? 1u << B_GLO : 0u) | (ui.stage == ST_SEQ && ui.page ? 1u << B_EDIT : 0u);
+    leds = btn | (clk.run ? LED_PLAY_GREEN : 0u) | (ui.stage == ST_SEQ || ui.stage == ST_CHORDS ? 1u << B_SEQ : 0u) | (ui.stage == ST_SOUND ? 1u << B_ENV : 0u) | (ui.stage == ST_FX ? 1u << B_FX : 0u) | (ui.stage == ST_ARP ? 1u << B_ARP : 0u) | (ui.stage == ST_SYS ? 1u << B_GLO : 0u) | (ui.stage == ST_SEQ && ui.page ? 1u << B_EDIT : 0u);
     plat_glow(1);
     plat_leds(leds, keys | lit);
 }
@@ -1007,13 +1086,26 @@ void app_frame(void)
         if (t >= T_END)
             home_start();
     }
-    if (now - ui.last_draw >= 33u) {                             /* ~30 frames a second */
+    if (ui.stage != ui.prev_stage) {                              /* a page change: the glitch; leaving SYSTEM: save */
+        if (ui.prev_stage == ST_SYS && ui.set_dirty) {
+            ui.set_dirty = 0;
+            save_state = plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0 ? 1 : -1;
+        }
+        if (ui.prev_stage != ST_INTRO) ui.trans_at = now;
+        ui.prev_stage = ui.stage;
+    }
+    for (int k = 0; k < 5; k++)                                  /* the parts that played: their lights */
+        if (act_n[k] != ui.act_seen[k]) { ui.act_seen[k] = act_n[k]; ui.act_at[k] = now; }
+    if (chord_now != ui.last_chord) { ui.last_chord = chord_now; if (clk.run) ui.glint_at = now; }
+    if (now - ui.last_draw >= (set.fps == 0 ? 33u : set.fps == 1 ? 50u : 66u)) {
         ui.last_draw = now;
+        ui.frame++;
         if (ui.stage == ST_SEQ) draw_seq(now);
         else if (ui.stage == ST_CHORDS) draw_chords();
         else if (ui.stage == ST_SOUND) draw_sound();
         else if (ui.stage == ST_FX) draw_fx();
         else if (ui.stage == ST_ARP) draw_arp();
+        else if (ui.stage == ST_SYS) draw_sys();
         else draw_scene(ui.stage == ST_INTRO ? t : 100000u, now, ui.stage == ST_HOME);
     }
 }

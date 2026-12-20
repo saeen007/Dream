@@ -99,6 +99,7 @@ static void key_on(int note, float vel, int32_t gate)   /* the second core only 
         v->gate_left = gate;
         v->age = ++kv_clock;
     }
+    act_n[3]++;
 }
 
 static void key_off(int note)
@@ -293,6 +294,7 @@ static void arp_block(void)
             arp_hist_note[arp_hist_w % 32u] = notes[idx];
             arp_hist_t[arp_hist_w % 32u] = abs;
             arp_hist_w++;
+            act_n[4]++;
         }
         arp_i++;
     }
