@@ -9,7 +9,7 @@ At power-on the night falls on a distant planet: stars, the sun rising over a ne
 | PLAY | Start / stop the beat (PLAY lights green while it runs) |
 | HOME | The planet (press again there: the intro) |
 | SEQ | The drum grid |
-| GLO | The test panel (flash, CPU, dropouts, voices); GLO again to go back |
+| GLO | The test panel (flash, CPU, dropouts, voices, 1 or 2 cores); GLO again to go back |
 | PRESET | Groove: NIGHT DRIVE, CHILL HOP, DREAM POP, SLOW JAM, OUTRUN, VAPOR, SUNSET, EMPTY |
 | SELECT | The selected drum (its row in the grid) |
 

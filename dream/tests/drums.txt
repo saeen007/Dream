@@ -55,3 +55,4 @@ expect stage 1
 tap GLO
 wait 100
 shot diag.png
+expect cores 2

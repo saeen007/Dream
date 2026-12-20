@@ -84,19 +84,29 @@ static uint32_t clk_until(uint32_t left)
     }
 }
 
-static void clk_fire(void)              /* the render: a step falls here */
-{
-    uint32_t k = clk.steps % NSTEP;
-    clk.step = (uint8_t)k;
-    step_play(k);
-    clk.to_next += step_len(clk.steps);
-    clk.steps++;
-}
+/* this block's steps: where they fall (sample offsets) and which step; the drums play them (the second core) */
+#define MAX_EV 8
+static uint16_t ev_at[MAX_EV];
+static uint8_t ev_step[MAX_EV], ev_n;
 
-static void clk_consume(uint32_t n)     /* n samples played */
+static void clk_block(uint32_t n)       /* the render, first: the steps that fall in this block */
 {
-    if (clk.run)
-        clk.to_next -= (float)n;
+    uint32_t i = 0;
+    ev_n = 0;
+    while (i < n) {
+        uint32_t c = clk_until(n - i);
+        if (c == 0) {                   /* a step falls here */
+            uint32_t k = clk.steps % NSTEP;
+            clk.step = (uint8_t)k;
+            if (ev_n < MAX_EV) { ev_at[ev_n] = (uint16_t)i; ev_step[ev_n] = (uint8_t)k; ev_n++; }
+            clk.to_next += step_len(clk.steps);
+            clk.steps++;
+            continue;
+        }
+        if (clk.run)
+            clk.to_next -= (float)c;
+        i += c;
+    }
 }
 
 /* the beat's phase now, 0..1 (the screen: the grid rolls a line a beat) */

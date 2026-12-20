@@ -31,32 +31,48 @@ static void settings_load(void)
 #include "scene.c"
 
 /* =================================================================== sound === */
+/* Two cores: the first works out where this block's steps fall, hands the drums to the second core (which plays the
+ * steps on their samples), renders the pad meanwhile, then waits and mixes. With one core it does both itself. */
 static float gain_now;
+static float dbl[APP_BLOCK], dbr[APP_BLOCK];     /* the drums' own buffers: only the drum job writes them */
+static volatile uint32_t drum_job_n;
+static uint8_t two_cores;
+
+static void drum_job(uint32_t arg)
+{
+    uint32_t n = drum_job_n, i = 0;
+    (void)arg;
+    for (uint32_t k = 0; k < n; k++)
+        dbl[k] = dbr[k] = 0.0f;
+    for (int s = 0; s < NDRUM; s++)                  /* the keys' hits, at the block's start */
+        if (drum_req[s]) { drum_req[s] = 0; drum_hit(s, 1.0f); }
+    for (uint32_t e = 0; e <= ev_n; e++) {           /* up to each step, then its hits */
+        uint32_t at = e < ev_n ? ev_at[e] : n;
+        if (at > i) { drum_render(dbl + i, dbr + i, at - i); i = at; }
+        if (e < ev_n) step_play(ev_step[e]);
+    }
+}
 
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
     static float bl[APP_BLOCK], br[APP_BLOCK];
     float gain = (float)master_q12 / 4096.0f * 8000000.0f;
-    uint32_t i = 0;
+    int on2;
     if (n > APP_BLOCK)
         n = APP_BLOCK;
+    clk_block(n);
+    drum_job_n = n;
+    plat_cpu2_sync();
+    on2 = two_cores && plat_cpu2_on() && plat_cpu2_run(drum_job, 0);
     for (uint32_t k = 0; k < n; k++)
         bl[k] = br[k] = 0.0f;
-    while (i < n) {                      /* in pieces up to each step, so the hits land on their sample */
-        uint32_t c = clk_until(n - i);
-        if (c == 0) {
-            clk_fire();
-            continue;
-        }
-        drum_render(bl + i, br + i, c);
-        pad_render(bl + i, br + i, c);
-        clk_consume(c);
-        i += c;
-    }
+    pad_render(bl, br, n);
+    if (!on2 || plat_cpu2_wait() != 0)
+        drum_job(0);                                 /* one core, or the second dropped it: here */
     for (uint32_t k = 0; k < n; k++) {
         gain_now += (gain - gain_now) * 0.004f;
-        lr[2 * k] = (int32_t)(soft(bl[k] * 1.15f) * gain_now);
-        lr[2 * k + 1] = (int32_t)(soft(br[k] * 1.15f) * gain_now);
+        lr[2 * k] = (int32_t)(soft((bl[k] + dbl[k]) * 1.15f) * gain_now);
+        lr[2 * k + 1] = (int32_t)(soft((br[k] + dbr[k]) * 1.15f) * gain_now);
     }
 }
 
@@ -73,6 +89,7 @@ void app_init(void)
     pad_init();
     drum_defaults();
     groove_load(0);
+    two_cores = plat_cpu2_set(1) == 0;
     save_state = 0;                      /* (a restart in the simulator keeps RAM) */
     settings_load();
 }
@@ -232,7 +249,8 @@ static void draw_diag_panel(void)
     t[0] = 0; catn(t, (int32_t)cpu); cat(t, "%  XRUN "); catn(t, (int32_t)plat_xruns());
     cv_text(px0 + 152, py0 + 36, &FONT_XS, t, C_INK);
     cv_text(px0 + 8, py0 + 52, &FONT_XS, "VOICES", C_LAV);
-    t[0] = 0; cat(t, "PAD "); catn(t, voices_on()); cat(t, "   DRUMS "); catn(t, drums_on());
+    t[0] = 0; cat(t, "PAD "); catn(t, voices_on()); cat(t, "  DRUMS "); catn(t, drums_on());
+    cat(t, two_cores && plat_cpu2_on() ? "  2 CORES" : "  1 CORE");
     cv_text(px0 + 56, py0 + 52, &FONT_XS, t, C_INK);
 }
 
@@ -418,7 +436,7 @@ static void knob(int e, int32_t d)
         app_say(PAR_NAME[pi], v);
         if (!clk.run && now - ui.audition_at > 140u) {            /* stopped: hear it */
             ui.audition_at = now;
-            drum_hit(ui.lane, 1.0f);
+            drum_req[ui.lane] = 1;
         }
         return;
     }
@@ -464,7 +482,7 @@ static void input(void)
                         else { pat.on[ui.lane] ^= m; pat.acc[ui.lane] &= (uint16_t)~m; }
                     } else if (bi >= 0) {
                         ui.lane = (uint8_t)bi;
-                        drum_hit(bi, 1.0f);
+                        drum_req[bi] = 1;
                     }
                 }
             } else if (ui.stage == ST_HOME) {                     /* home: the keys play the test pad */
@@ -548,6 +566,7 @@ int app_expect(const char *what, int *got)
     else if (!strncmp(what, "par", 3)) *got = drm.par[drm.kit][ui.lane][atoi(what + 3) % NPAR];   /* parN: the selected drum's */
     else if (!strcmp(what, "lane")) *got = ui.lane;
     else if (!strcmp(what, "level")) *got = drm.level;
+    else if (!strcmp(what, "cores")) *got = two_cores && plat_cpu2_on() ? 2 : 1;
     else return 0;
     return 1;
 }

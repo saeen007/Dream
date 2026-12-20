@@ -7,6 +7,7 @@
 - The planet's grid rolls with the beat and its sun pulses on the kick. GLO shows the test panel.
 - Every drum has eight controls, kept per kit: TUNE, DECAY, TONE, LEVEL / SNAP, DRIVE, GATE, PAN (two pages, EDIT). Turning one while stopped plays the drum.
 - A new snare: a two-tone body, a band-passed wire rattle, a lighter gated room (GATE turns it up); the body now leads.
+- Two cores: the drums render on the chip's second core while the first renders the synths (one core if the second is unavailable; GLO shows which).
 - HOME's knobs: tempo, swing, kit, drum level.
 - Faster drums: cheap sine and soft clip, envelopes kept out of denormals (the kick went from ~15 to ~2.5 us a block).
 
