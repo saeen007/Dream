@@ -5,6 +5,8 @@
 #   ./sync.sh build      the same, then build dream.fwsc and push it to the repo as builds/dream-dev.fwsc
 #   ./sync.sh watch      check GitHub every minute; when there is new code: sync, build and push the build
 #   ./sync.sh host       the same as sync, then build the host simulator and run the tests
+#   ./sync.sh release 1.0   build the release package dream-1.0.fwsc, put it in releases/, push, publish the GitHub
+#                        release (tag v1.0, notes from releases/notes-1.0.md) and switch GitHub Pages on (docs/)
 #
 # Settings (environment): FM1=~/fm1-base  JIELI_TOOLCHAIN=~/.jieli/toolchain  AC79_SDK=~/fw-AC79_AIoT_SDK
 #                         PUSH=0 builds without pushing   EVERY=60 seconds between checks in watch mode
@@ -63,6 +65,37 @@ push_build() {                             # the firmware back into the repo: bu
   else echo "could not push: run 'gh auth login' (or set up a GitHub token) in this terminal, then ./sync.sh build"; fi
 }
 
+release() {                                # ./sync.sh release X.Y: the package, the GitHub release, Pages
+  local v="$1" rel="$APP/build/dream-$1.fwsc" notes="$HERE/releases/notes-$1.md"
+  fonts
+  echo "building the release $v"
+  if ! (cd "$FM1" && JIELI_TOOLCHAIN="${JIELI_TOOLCHAIN:-$HOME/.jieli/toolchain}" \
+          AC79_SDK="${AC79_SDK:-$HOME/fw-AC79_AIoT_SDK}" python3 tools/build.py dream --release "$v" 2>&1 | tee "$FM1/dream-build.log";
+        exit "${PIPESTATUS[0]}"); then
+    echo; echo "THE RELEASE BUILD FAILED. The error is above (the whole output is in $FM1/dream-build.log)."; return 1
+  fi
+  [ -f "$rel" ] || { echo "the build ended without $rel"; return 1; }
+  mkdir -p "$HERE/releases"
+  cp "$rel" "$HERE/releases/dream-$v.fwsc"
+  git -C "$HERE" add "releases/dream-$v.fwsc"
+  git -C "$HERE" diff --cached --quiet || git -C "$HERE" commit -qm "Release $v package"
+  git -C "$HERE" push -q || { echo "could not push: run 'gh auth login', then ./sync.sh release $v again"; return 1; }
+  echo "pushed releases/dream-$v.fwsc"
+  if ! command -v gh >/dev/null; then
+    echo "no gh here: make the release on GitHub (Releases, Draft a new release, tag v$v), attach releases/dream-$v.fwsc"; return 0
+  fi
+  if gh release view "v$v" -R saeen007/Dream >/dev/null 2>&1; then echo "the release v$v exists already"
+  else
+    gh release create "v$v" "$HERE/releases/dream-$v.fwsc" -R saeen007/Dream -t "D.R.E.A.M $v" \
+       $( [ -f "$notes" ] && echo -F "$notes" || echo -n "--generate-notes" ) && echo "released v$v"
+  fi
+  # GitHub Pages from docs/ (the browser version and the cheat sheet); already on: nothing changes
+  gh api repos/saeen007/Dream/pages >/dev/null 2>&1 || {
+    gh api -X POST repos/saeen007/Dream/pages -f "source[branch]=main" -f "source[path]=/docs" >/dev/null 2>&1 \
+      && echo "GitHub Pages is on: https://saeen007.github.io/Dream/ (it takes a minute or two)" \
+      || echo "switch GitHub Pages on by hand: Settings, Pages, Deploy from a branch: main, /docs"; }
+}
+
 case "${1:-}" in
   "")    check_fm1; pull; copy ;;
   build) check_fm1; pull; copy; build && push_build ;;
@@ -81,5 +114,7 @@ case "${1:-}" in
              pull; copy; build && push_build || echo "build failed: waiting for the next change"
            fi
          done ;;
-  *)     echo "usage: ./sync.sh [build|watch|host]"; exit 1 ;;
+  release) [ -n "${2:-}" ] || { echo "usage: ./sync.sh release X.Y"; exit 1; }
+         check_fm1; pull; copy; release "$2" ;;
+  *)     echo "usage: ./sync.sh [build|watch|host|release X.Y]"; exit 1 ;;
 esac

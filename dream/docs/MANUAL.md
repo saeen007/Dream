@@ -1,4 +1,17 @@
-# D.R.E.A.M manual (layer 8: LEAD)
+# D.R.E.A.M 1.0 manual
+
+D.R.E.A.M is a dreamwave, chillwave and synthwave groovebox for the M-VAVE FM-1: drums, chords, a Juno-style pad, a bass, an FM keys/arp, a monophonic lead and a tape-and-reverb FX bus, with a generator that rolls whole song ideas and a page for playing them live. Every sound is synthesised; there are no samples.
+
+## Quick start
+1. Power on, press any key to skip the intro. You are on HOME, with a song ready.
+2. **PLAY**. The chorus plays: drums, bass, pad, arp and the lead's hook.
+3. Play the white keys: you are the lead now. The brighter keys are the chord's notes and always fit. Stop, and the hook comes back a bar later.
+4. **OCT-** / **OCT+**: the other scenes (intro, verse, break), on the next bar.
+5. **REC**: DREAM. **REC** again rolls a whole new song idea; **EDIT** rolls just a new hook. Lock what you like on white keys 1-7.
+6. **LFO**: PERFORM. Sweep the FILTER, hold chord keys, hold TAPE to stop the music like a tape deck.
+7. **SAVE** keeps it (hold SAVE for the 8 song slots).
+
+D.R.E.A.M keeps its own songs in its own part of the flash: it doesn't read other firmwares' projects or samples, and installing another firmware afterwards works as usual.
 
 ## The intro
 At power-on the night falls on a distant planet: stars, the sun rising over a neon grid, two moons, the astronaut, then the D.R.E.A.M logo. Press any key or button to skip it.
@@ -9,7 +22,7 @@ At power-on the night falls on a distant planet: stars, the sun rising over a ne
 | PLAY | Start / stop the beat (PLAY lights green while it runs) |
 | HOME | The planet (press again there: the intro) |
 | SEQ | The drum grid; press again for the chords |
-| ENV | The sound of the pad and the bass |
+| ENV | The sounds: PAD, BASS, KEYS, LEAD (SELECT chooses) |
 | FX | The FX bus: delay, reverb, tape, sends, NIGHT |
 | ARP | The arp and the keys' sound |
 | LFO | PERFORM: the page for playing live |
@@ -17,7 +30,7 @@ At power-on the night falls on a distant planet: stars, the sun rising over a ne
 | SAVE | Tap: save the song. Hold: SONGS (8 slots). SAVE lights when the song has changes not saved |
 | OCT- / OCT+ | The scene before / after (A INTRO, B VERSE, C CHORUS, D BREAK); while playing, on the next bar |
 | GLO | SYSTEM: CPU, dropouts, cores, voices, flash, boots; the scanlines and the frame rate. GLO again: HOME |
-| PRESET | HOME and the drum grid: the groove (NIGHT DRIVE, CHILL HOP, DREAM POP, SLOW JAM, OUTRUN, VAPOR, SUNSET, EMPTY). The chords: the progression |
+| PRESET | HOME and the drum grid: the groove (NIGHT DRIVE, CHILL HOP, DREAM POP, SLOW JAM, OUTRUN, VAPOR, SUNSET, MIDNIGHT, CITY LIGHTS, TAPE LOOP, STARFALL, EMPTY). The chords: the progression |
 | SELECT | The drum grid: the drum. The chords: the slot. The sound: PAD, BASS, KEYS or LEAD |
 
 ## The planet (HOME)
@@ -92,7 +105,7 @@ While the beat is stopped, turning a knob plays the drum so you hear the change.
 ## The chords (SEQ, then SEQ again)
 One chord a bar, 4 or 8 of them, in a key. The pad plays them (its voicing stays close to the chord before), the bass plays their roots. The keyboard under the chords shows the notes of the chord playing.
 
-- **PRESET**: a progression: NIGHT DRIVE (Fmaj7 Em7 Am9 G6), SUNSET, DREAMY, NEON, MIDNIGHT, CITY POP, FLOAT, OUTRUN (8 chords).
+- **PRESET**: a progression: NIGHT DRIVE (Fmaj7 Em7 Am9 G6), SUNSET, DREAMY, NEON, MIDNIGHT, CITY POP, FLOAT, OUTRUN (8 chords), MOONLIGHT, HEARTBEAT (IV to the borrowed iv), NIGHTCALL, AFTERGLOW (8 chords).
 - **SELECT**: the slot to change.
 - **A key**: that note's chord in the key becomes the slot's chord (stopped: you hear it while you hold the key).
 - **EDIT** switches between two pages:
@@ -103,7 +116,7 @@ One chord a bar, 4 or 8 of them, in a key. The pad plays them (its voicing stays
 | 2 | BASS pattern (8THS, OFFBEAT, OCTAVES, ROOTS, 16THS, SYNC, OFF) | PAD rhythm (HOLD, HALF, STABS, OFFBEAT, OFF) | PUMP (the pad ducks on the kick) | LENGTH (4 or 8) |
 
 ## The sound (ENV)
-**SELECT** chooses PAD or BASS, **EDIT** the page (OSC, FILTER, AMP, OUT); the screen shows the sound's wave and its envelope as a ridge at sunset. The keys play the sound you are editing.
+**SELECT** chooses PAD, BASS, KEYS or LEAD (KEYS and LEAD below), **EDIT** the page (OSC, FILTER, AMP, OUT); the screen shows the sound's wave and its envelope as a ridge at sunset. The keys play the sound you are editing.
 
 | | K1 | K2 | K3 | K4 |
 |---|---|---|---|---|

@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>D.R.E.A.M 1.0 cheat sheet</title>
+<style>
+@font-face { font-family: "Audiowide"; src: url("play/fonts/Audiowide-Regular.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Chakra Petch"; src: url("play/fonts/ChakraPetch-Medium.ttf") format("truetype"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Chakra Petch"; src: url("play/fonts/ChakraPetch-SemiBold.ttf") format("truetype"); font-weight: 600; font-display: swap; }
+:root { --ink: #EDE6FF; --soft: #B9A8E6; --rule: #2A0E4A; --card: rgba(11, 16, 51, .82);
+        --pink: #FF2E97; --mag: #E400FF; --cyan: #00F0FF; --orange: #FF8A1F; --yellow: #FFE53B; }
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--ink); font: 500 13px/1.4 "Chakra Petch", "Arial Narrow", Arial, sans-serif;
+       background: radial-gradient(ellipse at 50% -10%, #4B1670 0%, #2A0E4A 25%, #0B1033 55%, #05040D 85%) fixed #05040D; }
+.page { max-width: 1180px; margin: 0 auto; padding: 22px 18px 30px; }
+header { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 18px; margin-bottom: 14px;
+         border-bottom: 2px solid var(--pink); padding-bottom: 10px; box-shadow: 0 6px 14px -10px var(--pink); }
+h1 { font: 400 34px/1 "Audiowide", sans-serif; letter-spacing: .06em; margin: 0;
+     background: linear-gradient(180deg, #FFE53B 0%, #FF8A1F 45%, #FF2E97 75%, #E400FF 100%);
+     -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 8px rgba(255, 46, 151, .5)); }
+header p { margin: 0; color: var(--cyan); font-weight: 600; letter-spacing: .04em; }
+header nav { margin-left: auto; display: flex; gap: 14px; }
+a { color: var(--pink); }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+section { background: var(--card); border: 1px solid var(--rule); border-top: 3px solid var(--c, var(--pink)); border-radius: 6px;
+          padding: 9px 11px 10px; break-inside: avoid; }
+h2 { font: 400 14px/1.2 "Audiowide", sans-serif; letter-spacing: .08em; margin: 0 0 6px; color: var(--c, var(--pink));
+     text-shadow: 0 0 8px color-mix(in srgb, var(--c, var(--pink)) 55%, transparent); }
+h2 small { font: 600 11px "Chakra Petch", sans-serif; color: var(--soft); letter-spacing: .03em; text-shadow: none; }
+table { width: 100%; border-collapse: collapse; }
+td, th { padding: 2px 0; vertical-align: top; text-align: left; }
+tr + tr td, tr + tr th { border-top: 1px solid rgba(75, 22, 112, .55); }
+th { font-weight: 600; color: var(--c, var(--pink)); white-space: nowrap; padding-right: 9px; width: 1%; }
+.k4 td { width: 25%; padding-right: 4px; }
+.k4 th { width: 1%; }
+p.n { margin: 5px 0 0; color: var(--soft); font-size: 12px; }
+kbd { font: 600 11px "Chakra Petch", sans-serif; color: #05040D; background: var(--c, var(--pink)); border-radius: 3px; padding: 0 4px; }
+.span2 { grid-column: span 2; }
+footer { margin-top: 12px; color: var(--soft); font-size: 11px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+@media (max-width: 900px) { .grid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 600px) { .grid { grid-template-columns: 1fr; } .span2 { grid-column: auto; } header nav { margin-left: 0; } }
+@media print {
+  @page { size: A4 landscape; margin: 8mm; }
+  body { background: #fff; color: #120a24; font-size: 10px; line-height: 1.32; }
+  .page { max-width: none; padding: 0; }
+  header { border-color: #c0177a; box-shadow: none; margin-bottom: 6px; padding-bottom: 4px; }
+  h1 { font-size: 22px; filter: none; }
+  header p { color: #0a6b78; } header nav { display: none; }
+  .grid { gap: 5px; grid-template-columns: repeat(4, 1fr); }
+  section { background: #fff; border-color: #d9cdee; padding: 4px 6px 5px; }
+  h2 { font-size: 10.5px; margin-bottom: 2px; text-shadow: none; filter: saturate(1.3) brightness(.75); }
+  th { filter: saturate(1.3) brightness(.7); }
+  tr + tr td, tr + tr th { border-top-color: #eee6f7; }
+  p.n { color: #4b3b6a; font-size: 8.6px; }
+  footer { color: #4b3b6a; font-size: 8px; margin-top: 4px; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+<header>
+  <h1>D.R.E.A.M</h1>
+  <p>1.0 CHEAT SHEET . DREAMWAVE . CHILLWAVE . SYNTHWAVE . M-VAVE FM-1</p>
+  <nav><a href="play/">Play in your browser</a><a href="https://github.com/saeen007/Dream/blob/main/dream/docs/MANUAL.md">Manual</a></nav>
+</header>
+
+<div class="grid">
+
+<section style="--c: var(--pink)">
+  <h2>BUTTONS <small>everywhere</small></h2>
+  <table>
+    <tr><th>PLAY</th><td>Start / stop</td></tr>
+    <tr><th>HOME</th><td>The planet; the keys play the LEAD</td></tr>
+    <tr><th>SEQ</th><td>Drum grid; again: CHORDS</td></tr>
+    <tr><th>ENV</th><td>Sounds: PAD, BASS, KEYS, LEAD (SELECT)</td></tr>
+    <tr><th>FX</th><td>Delay, reverb, tape, sends (EDIT: page)</td></tr>
+    <tr><th>ARP</th><td>The arp and its FM keys sound</td></tr>
+    <tr><th>LFO</th><td>PERFORM</td></tr>
+    <tr><th>REC</th><td>DREAM; again: roll a song idea</td></tr>
+    <tr><th>SAVE</th><td>Tap: save. Hold: the 8 SONGS. Lit: unsaved</td></tr>
+    <tr><th>OCT- +</th><td>Scene back / on (next bar while playing)</td></tr>
+    <tr><th>GLO</th><td>SYSTEM: CPU, dropouts, scanlines, frames</td></tr>
+    <tr><th>PRESET</th><td>Groove / progression / sound of the page</td></tr>
+    <tr><th>EDIT</th><td>The page's next knob page</td></tr>
+  </table>
+</section>
+
+<section style="--c: var(--cyan)">
+  <h2>HOME <small>the planet</small></h2>
+  <table>
+    <tr><th>K1</th><td>Tempo 60-160</td></tr>
+    <tr><th>K2</th><td>Swing 0-60 %</td></tr>
+    <tr><th>K3</th><td>Kit: LINN, DMX, DREAM 808</td></tr>
+    <tr><th>K4</th><td>Drums level</td></tr>
+    <tr><th>Keys</th><td>Play the LEAD. Lights: <b>glow</b> = in the scale, <b>brighter</b> = the chord playing (always fits), <b>lit</b> = played</td></tr>
+    <tr><th>SEL +</th><td>White 1-5: mute DRUMS BASS PAD LEAD ARP<br>White 6-9: scene A INTRO, B VERSE, C CHORUS, D BREAK</td></tr>
+  </table>
+  <p class="n">Play and the hook steps aside; a bar after you stop, it comes back.</p>
+</section>
+
+<section style="--c: var(--mag)">
+  <h2>PERFORM <small>LFO</small></h2>
+  <table>
+    <tr><th>K1</th><td>FILTER: left low-pass, right high-pass (catches at off)</td></tr>
+    <tr><th>K2</th><td>NIGHT: delay + reverb on everything</td></tr>
+    <tr><th>K3</th><td>PUMP: duck on the kick</td></tr>
+    <tr><th>K4</th><td>RISE: noise riser</td></tr>
+    <tr><th>White 1-7</th><td>Hold a chord: I ii iii IV V vi vii of the key</td></tr>
+    <tr><th>Black 1-6</th><td>Hold: <kbd>FILL</kbd> <kbd>LOOP</kbd> <kbd>TAPE</kbd> stop <kbd>RISE</kbd> 3 s<br>Tap: <kbd>KEY-</kbd> <kbd>KEY+</kbd> at the next bar</td></tr>
+    <tr><th>SEL +</th><td>Mutes and scenes, as on HOME</td></tr>
+  </table>
+</section>
+
+<section style="--c: var(--yellow)">
+  <h2>DREAM <small>REC</small></h2>
+  <table>
+    <tr><th>REC / PRESET</th><td>Roll a song idea: 4 scenes</td></tr>
+    <tr><th>EDIT</th><td>A new hook only</td></tr>
+    <tr><th>White 1-7</th><td>Lock KEY, CHORDS, DRUMS, BASS, PAD, KEYS, LEAD</td></tr>
+    <tr><th>K1</th><td>MOOD: NIGHT, DREAM, SUNNY, DRIVE</td></tr>
+    <tr><th>K2</th><td>BUSY</td></tr>
+    <tr><th>K3</th><td>BRIGHT: 9ths, 11ths, open filters</td></tr>
+    <tr><th>K4</th><td>SWING</td></tr>
+  </table>
+  <p class="n">A roll is kept only once you SAVE. Intro: no drums, bass, arp, lead. Verse: thinner hook. Chorus: everything. Break: echo.</p>
+</section>
+
+<section style="--c: var(--pink)">
+  <h2>DRUMS <small>SEQ</small></h2>
+  <table>
+    <tr><th>White 1-16</th><td>Steps on/off; SEL + white: accent</td></tr>
+    <tr><th>Black 1-11</th><td>Play &amp; pick: KIK SNR CLP CH OH SHK LT HT RIM TMB CRS</td></tr>
+    <tr><th>Page 1</th><td>TUNE . DECAY . TONE . LEVEL</td></tr>
+    <tr><th>Page 2</th><td>SNAP . DRIVE . GATE (80s room) . PAN</td></tr>
+    <tr><th>SELECT</th><td>The drum</td></tr>
+    <tr><th>PRESET</th><td>Grooves: NIGHT DRIVE, CHILL HOP, DREAM POP, SLOW JAM, OUTRUN, VAPOR, SUNSET, MIDNIGHT, CITY LIGHTS, TAPE LOOP, STARFALL, EMPTY</td></tr>
+  </table>
+</section>
+
+<section style="--c: var(--mag)">
+  <h2>CHORDS <small>SEQ, SEQ</small></h2>
+  <table>
+    <tr><th>A key</th><td>That note's chord into the slot</td></tr>
+    <tr><th>SELECT</th><td>The slot</td></tr>
+    <tr><th>Page 1</th><td>ROOT . TYPE . VOICE (CLOSE OPEN WIDE) . KEY</td></tr>
+    <tr><th>Page 2</th><td>BASS pattern . PAD rhythm . PUMP . LENGTH 4/8</td></tr>
+    <tr><th>PRESET</th><td>NIGHT DRIVE, SUNSET, DREAMY, NEON, MIDNIGHT, CITY POP, FLOAT, OUTRUN, MOONLIGHT, HEARTBEAT, NIGHTCALL, AFTERGLOW</td></tr>
+  </table>
+</section>
+
+<section class="span2" style="--c: var(--cyan)">
+  <h2>SOUNDS <small>ENV . SELECT: engine . EDIT: page . PRESET: sound (keys, lead)</small></h2>
+  <table class="k4">
+    <tr><th>PAD</th><td>SAW . PULSE . SUB . PWM</td><td>CUTOFF . RES . ENV . DRIFT</td><td>ATTACK . DECAY . SUSTAIN . RELEASE</td><td>CHORUS . PUMP . AIR . LEVEL</td></tr>
+    <tr><th>BASS</th><td>SAW . SQUARE . SUB . GLIDE</td><td>CUTOFF . RES . ENV . F.DECAY</td><td>ATTACK . DECAY . SUSTAIN . RELEASE</td><td>DRIVE . OCTAVE . - . LEVEL</td></tr>
+    <tr><th>KEYS</th><td>BRIGHT . DECAY . TAIL . DETUNE</td><td>VIB . ATTACK . SPREAD . LEVEL</td><td colspan="2">DX RHODES, GLASS EP, BELLS, MARIMBA, CRYSTAL, KALIMBA, PLUCK, SOFT BRASS</td></tr>
+    <tr><th>LEAD</th><td>TONE . RESO . ENV . GLIDE</td><td>VIB . DETUNE . ATTACK . LEVEL</td><td colspan="2">NEON SAW, PWM SQUARE, SOFT WHISTLE, SYNC LEAD, VOX SAX, OCT PLUCK</td></tr>
+  </table>
+</section>
+
+<section style="--c: var(--yellow)">
+  <h2>ARP <small>ARP</small></h2>
+  <table>
+    <tr><th>Page 1</th><td>MODE (UP DOWN UP-DN RANDOM CHORD OFF) . RATE . OCTAVE . GATE</td></tr>
+    <tr><th>Page 2</th><td>SOUND . LOW note . BRIGHT . LEVEL</td></tr>
+    <tr><th>Keys</th><td>Held while playing: the arp walks your notes</td></tr>
+  </table>
+</section>
+
+<section class="span2" style="--c: var(--orange)">
+  <h2>FX <small>FX . EDIT: page</small></h2>
+  <table class="k4">
+    <tr><th>DELAY</th><td>TIME (synced)</td><td>FEEDBK</td><td>TONE</td><td>MIX</td></tr>
+    <tr><th>REVERB</th><td>SIZE</td><td>DAMP</td><td>PRE</td><td>MIX</td></tr>
+    <tr><th>TAPE</th><td>DRIVE</td><td>WOW</td><td>HISS</td><td>AGE</td></tr>
+    <tr><th>SENDS</th><td>PAD D</td><td>PAD R</td><td>DRM D</td><td>DRM R</td></tr>
+    <tr><th>SENDS 2</th><td>BAS D</td><td>BAS R</td><td>ARP D</td><td>ARP R</td></tr>
+    <tr><th>MASTER</th><td>NIGHT</td><td>D&gt;REV</td><td>WIDTH</td><td>-</td></tr>
+    <tr><th>SENDS 3</th><td>LEAD D</td><td>LEAD R</td><td>-</td><td>-</td></tr>
+  </table>
+</section>
+
+<section style="--c: var(--pink)">
+  <h2>SONGS <small>hold SAVE</small></h2>
+  <table>
+    <tr><th>SELECT</th><td>A slot (8)</td></tr>
+    <tr><th>SAVE</th><td>Save here</td></tr>
+    <tr><th>EDIT</th><td>Load</td></tr>
+    <tr><th>REC</th><td>New song</td></tr>
+  </table>
+  <p class="n">A song: tempo, key, sounds, FX, kits, 4 scenes. The last one comes back at power-on.</p>
+</section>
+
+</div>
+<footer><span>D.R.E.A.M by Junaid Syed . GPL-3.0 . every sound synthesised, no samples</span><span>github.com/saeen007/Dream</span></footer>
+</div>
+</body>
+</html>

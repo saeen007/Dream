@@ -5,3 +5,5 @@ __pycache__/
 dream/web/
 !builds/
 !builds/*.fwsc
+!releases/
+!releases/*.fwsc

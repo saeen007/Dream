@@ -226,6 +226,8 @@ static const struct { uint8_t moods, n; uint8_t root[4]; uint8_t minor[4]; } DPR
     {6, 4, {0, 10, 5, 0}, {0, 0, 0, 0}},    /* I bVII IV I */
     {11, 4, {2, 4, 5, 7}, {1, 1, 0, 0}},    /* ii iii IV V */
     {1, 4, {9, 4, 5, 2}, {1, 1, 0, 1}},     /* vi iii IV ii */
+    {6, 4, {0, 5, 5, 0}, {0, 0, 1, 0}},     /* I IV iv I (the borrowed minor) */
+    {3, 4, {2, 7, 0, 9}, {1, 0, 0, 1}},     /* ii V I vi */
 };
 #define NDPROG (sizeof DPROG / sizeof DPROG[0])
 
@@ -261,8 +263,8 @@ static void dream_chords(void)
 
 static void dream_drums(void)
 {
-    static const uint8_t BY_MOOD[NMOOD][3] = {{3, 0, 5}, {2, 6, 0}, {1, 2, 6}, {4, 0, 4}};   /* grooves that suit each mood */
-    int g = BY_MOOD[dr.mood][dr_rand(3)];
+    static const uint8_t BY_MOOD[NMOOD][4] = {{3, 8, 5, 10}, {2, 6, 11, 10}, {1, 9, 6, 2}, {4, 0, 4, 0}};   /* grooves for each mood */
+    int g = BY_MOOD[dr.mood][dr_rand(4)];
     groove_load(g);
     for (int k = 0; k < NSTEP; k++) {                          /* BUSY: ghost hats and shaker, a few kicks */
         uint16_t m = (uint16_t)(1u << k);

@@ -6,7 +6,7 @@
 #include "fastmath.h"
 #include "logo.h"
 #include "titles.h"
-#define DREAM_VERSION "0.9-DEV"
+#define DREAM_VERSION "1.0"
 
 /* ================================================================ settings === */
 #define SET_MAGIC 0x44524D31u            /* "DRM1" */

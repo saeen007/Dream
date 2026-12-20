@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0 - tested on FM-1 units with both flash chips, from stock V15 and from another firmware
+- More to start from: 4 new grooves (MIDNIGHT, CITY LIGHTS, TAPE LOOP, STARFALL) and 4 new progressions (MOONLIGHT, HEARTBEAT with the borrowed iv, NIGHTCALL, AFTERGLOW); DREAM uses them, and rolls two new progression shapes (I IV iv I, ii V I vi).
+- Play it in your browser: https://saeen007.github.io/Dream/play/ (fm1-base's emulator, in D.R.E.A.M's colours).
+- A one-page cheat sheet (web and A4 PDF), a quick start in the manual, the manual brought up to date.
+- `fmhub.json` for The Firmware Hub; `sync.sh release X.Y` builds the release package, publishes the GitHub release and switches GitHub Pages on.
+- fm1.toml: the screenshot's path fixed (a release build refused it); the description brought up to date.
+
 ## 0.9 (layer 8: LEAD)
 - LEAD: a monophonic analog-style lead (one voice, glide when played legato, a vibrato that fades in): NEON SAW, PWM SQUARE, SOFT WHISTLE, SYNC LEAD, VOX SAX, OCT PLUCK; TONE, RESO, ENV, GLIDE, VIB, DETUNE, ATTACK, LEVEL (ENV, SELECT to LEAD). Its own sends (FX: SENDS 3).
 - It takes the KEYS' place as a part (the light, the mute: SEL + white key 4). The keys' FM sound is the arp's; the arp mutes on its own key.

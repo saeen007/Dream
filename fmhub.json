@@ -1,0 +1,12 @@
+{
+  "what": "A dreamwave, chillwave and synthwave groovebox: drums, a Juno-style pad, bass, FM keys with an arp and an analog lead, all through tape delay and reverb. DREAM rolls whole song ideas with hooks; a live page adds filter sweeps, chord keys and tape stops.",
+  "author": "Junaid Syed",
+  "kinds": [
+    "groove"
+  ],
+  "play": "https://saeen007.github.io/Dream/play/",
+  "cheat": "https://saeen007.github.io/Dream/cheatsheet.html",
+  "image": "dream/docs/img/intro.png",
+  "color": "#FF2E97",
+  "sounds": "none – all synthesised"
+}

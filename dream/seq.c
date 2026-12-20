@@ -21,7 +21,7 @@ static struct { uint16_t bpm; uint8_t swing, groove; } tempo = {92, 12, 0};
 static volatile uint8_t clk_start, clk_stop;   /* the main loop asks, the render does it at a block's start */
 
 /* the grooves: per sound 16 characters, '.' rest, 'x' a hit, 'X' an accent; a missing row is silent */
-#define NGROOVE 8
+#define NGROOVE 12
 static const struct { const char *name; const char *row[NDRUM]; } GROOVE[NGROOVE] = {
     {"NIGHT DRIVE", {"x...x...x...x...", "....X.......X...", 0, "x.x.x.x.x.x.x.x.", "..............x.",
                      ".x.x.x.x.x.x.x.x", 0, 0, 0, 0, "x..............."}},
@@ -35,6 +35,14 @@ static const struct { const char *name; const char *row[NDRUM]; } GROOVE[NGROOVE
     {"VAPOR",       {"x..x..x...x..x..", "....X.......X...", "............x...", "xxxxxxxxxxxxxxxx", 0, 0, 0, 0, 0, 0, 0}},
     {"SUNSET",      {"x.......x.x.....", "....X.......X...", 0, 0, 0, "x.xxx.xxx.xxx.xx", "..............x.",
                      ".............x..", "..x..x....x..x..", 0, 0}},
+    {"MIDNIGHT",    {"x.........x.....", "........X.......", "........x.......", "x.x.x.x.x.x.x.x.", 0, 0, 0, 0, 0,
+                     "....x.......x...", "x..............."}},
+    {"CITY LIGHTS", {"x.....x...x.....", "....X.......X...", 0, "x.xxx.xxx.xxx.xx", "..............x.", 0, 0, 0,
+                     "..x.......x.....", 0, 0}},
+    {"TAPE LOOP",   {"x......x.x......", "....X.......X...", 0, "x.x.x.x.x.x.x.x.", 0, "..x...x...x...x.", 0, 0,
+                     "...........x...x", 0, 0}},
+    {"STARFALL",    {"x.......x.......", 0, "....x.......x...", 0, 0, "..x...x...x...x.", 0, 0, "......x......x..", 0,
+                     "x..............."}},
     {"EMPTY",       {0}},
 };
 

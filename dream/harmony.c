@@ -23,7 +23,7 @@ static struct {
 static volatile uint8_t chord_live;            /* a chord key is held: it plays instead of the chord track */
 
 /* the progressions, roots above the key (C here): Fmaj7 Em7 Am9 G6 is IV iii vi V */
-#define NPROG 8
+#define NPROG 12
 static const struct { const char *name; uint8_t len; chord_t ch[8]; } PROG[NPROG] = {
     {"NIGHT DRIVE", 4, {{5, Q_MAJ7}, {4, Q_MIN7}, {9, Q_MIN9}, {7, Q_SIX}}},
     {"SUNSET", 4, {{0, Q_MAJ7}, {9, Q_MIN7}, {5, Q_MAJ7}, {7, Q_SUS4}}},
@@ -33,6 +33,10 @@ static const struct { const char *name; uint8_t len; chord_t ch[8]; } PROG[NPROG
     {"CITY POP", 4, {{5, Q_MAJ7}, {7, Q_DOM7}, {4, Q_MIN7}, {9, Q_MIN7}}},
     {"FLOAT", 4, {{0, Q_MAJ9}, {5, Q_MAJ9}, {0, Q_MAJ9}, {5, Q_MAJ9}}},
     {"OUTRUN", 8, {{9, Q_MIN}, {9, Q_MIN}, {5, Q_MAJ7}, {5, Q_MAJ7}, {0, Q_ADD9}, {0, Q_ADD9}, {7, Q_SUS2}, {7, Q_MAJ}}},
+    {"MOONLIGHT", 4, {{2, Q_MIN9}, {7, Q_DOM9}, {0, Q_MAJ9}, {9, Q_MIN9}}},
+    {"HEARTBEAT", 4, {{0, Q_MAJ7}, {5, Q_MAJ7}, {5, Q_MIN7}, {0, Q_MAJ9}}},   /* IV to iv: the borrowed minor */
+    {"NIGHTCALL", 4, {{9, Q_MIN9}, {5, Q_MAJ7}, {7, Q_SIX}, {4, Q_MIN7}}},
+    {"AFTERGLOW", 8, {{0, Q_MAJ9}, {4, Q_MIN7}, {5, Q_MAJ7}, {5, Q_MIN7}, {0, Q_MAJ9}, {9, Q_MIN9}, {2, Q_MIN9}, {7, Q_SUS4}}},
 };
 
 static void prog_load(int p)
