@@ -23,8 +23,12 @@ wait 50
 expect fpage 4
 turn K3 10
 wait 50
-expect fx18 60
+expect fx18 55
 shot fx_sends2.png
+tap EDIT
+wait 50
+expect fpage 5
+shot fx_master.png
 tap EDIT
 wait 50
 expect fpage 0

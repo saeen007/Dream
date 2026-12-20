@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5 (layer 4: keys and arp)
+- KEYS: a four-operator FM engine, six voices, eight sounds (DX RHODES, GLASS EP, BELLS, MARIMBA, CRYSTAL, KALIMBA, PLUCK, SOFT BRASS); BRIGHT, DECAY, TAIL, DETUNE, VIB, ATTACK, SPREAD, LEVEL. It renders on the second core with the drums; envelopes at a control rate and fixed-point phases make it about a third cheaper than the first version.
+- ARP (the ARP button): walks the chord track's notes (or the keys held on its page) UP, DOWN, UP-DN, RANDOM or as CHORD stabs, at 1/4, 1/8 or 1/16, over 1-3 octaves, with a gate; a piano roll of the last two bars.
+- FX: KEYS sends to the delay and the reverb; a MASTER page with NIGHT, D>REV and WIDTH.
+
 ## 0.4 (layer 3: the FX bus) - tested on an old-chip FM-1: CPU ~30 % with everything, XRUN 0
 - Tape delay: ping-pong, synced to the tempo (1/16 .. 1/2, dotted), darkened and softly saturated repeats, gliding like tape when the tempo changes.
 - Reverb: a four-line feedback delay network at half rate (dark, cheap), size, damping, pre-delay.

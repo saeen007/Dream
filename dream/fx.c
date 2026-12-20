@@ -7,11 +7,13 @@
  * Each part sends to the delay and the reverb; NIGHT opens the returns together. Included by app.c. */
 
 enum { FX_DTIME, FX_DFB, FX_DTONE, FX_DMIX, FX_RSIZE, FX_RDAMP, FX_RPRE, FX_RMIX, FX_DRIVE, FX_WOW, FX_HISS, FX_AGE,
-       FX_PAD_D, FX_PAD_R, FX_DRM_D, FX_DRM_R, FX_BAS_D, FX_BAS_R, FX_NIGHT, FX_D2R, NFX };
+       FX_PAD_D, FX_PAD_R, FX_DRM_D, FX_DRM_R, FX_BAS_D, FX_BAS_R, FX_KEY_D, FX_KEY_R, FX_NIGHT, FX_D2R, FX_WIDTH, FX_X, NFX };
 static const char *const FX_NAME[NFX] = {"TIME", "FEEDBK", "TONE", "MIX", "SIZE", "DAMP", "PRE", "MIX", "DRIVE", "WOW",
-                                         "HISS", "AGE", "PAD D", "PAD R", "DRM D", "DRM R", "BAS D", "BAS R", "NIGHT", "D>REV"};
-static const char *const FX_PAGE[5] = {"DELAY", "REVERB", "TAPE", "SENDS", "SENDS 2"};
-static uint8_t fxp[NFX] = {2, 40, 45, 45, 70, 55, 30, 45, 25, 20, 0, 30, 25, 55, 10, 30, 0, 5, 40, 40};
+                                         "HISS", "AGE", "PAD D", "PAD R", "DRM D", "DRM R", "BAS D", "BAS R", "KEY D", "KEY R",
+                                         "NIGHT", "D>REV", "WIDTH", "-"};
+#define NFXPAGE 6
+static const char *const FX_PAGE[NFXPAGE] = {"DELAY", "REVERB", "TAPE", "SENDS", "SENDS 2", "MASTER"};
+static uint8_t fxp[NFX] = {2, 40, 45, 45, 70, 55, 30, 45, 25, 20, 0, 30, 25, 55, 10, 30, 0, 5, 35, 45, 40, 40, 55, 0};
 #define NDTIME 6
 static const char *const DTIME_NAME[NDTIME] = {"1/16", "1/8", "1/8.", "1/4", "1/4.", "1/2"};
 static const float DTIME_BEATS[NDTIME] = {0.25f, 0.5f, 0.75f, 1.0f, 1.5f, 2.0f};
@@ -64,6 +66,7 @@ static void fx_process(float *l, float *r, const float *dsl, const float *dsr, c
     const uint32_t pre = 1u + (uint32_t)((float)fxp[FX_RPRE] / 100.0f * (float)(RV_PRE - 2));
     const float drive = 1.0f + (float)fxp[FX_DRIVE] / 100.0f * 3.0f, dnorm = 1.0f / (0.25f + 0.75f * drive);
     const float wow_d = (float)fxp[FX_WOW] / 100.0f * 22.0f, hiss = (float)fxp[FX_HISS] / 100.0f * 0.006f;
+    const float width = (float)fxp[FX_WIDTH] / 50.0f;
     const float age = 1.0f - fm_expf(-6.2831853f * (18000.0f - 15000.0f * (float)fxp[FX_AGE] / 100.0f * (0.7f + 0.3f * night)) / SR);
     float target, rg[4];
     int len[4];
@@ -142,8 +145,11 @@ static void fx_process(float *l, float *r, const float *dsl, const float *dsr, c
         fx.hp[0] += (nz - fx.hp[0]) * 0.3f;            /* the hiss: its top half */
         fx.tlp[0] = dz(fx.tlp[0] + (a + nz - fx.hp[0] - fx.tlp[0]) * age);
         fx.tlp[1] = dz(fx.tlp[1] + (b + nz - fx.hp[0] - fx.tlp[1]) * age);
-        l[i] = fx.tlp[0];
-        r[i] = fx.tlp[1];
+        {   /* the width: the sides against the middle */
+            float m = 0.5f * (fx.tlp[0] + fx.tlp[1]), sd = 0.5f * (fx.tlp[0] - fx.tlp[1]) * width;
+            l[i] = m + sd;
+            r[i] = m - sd;
+        }
         if ((i & 7u) == 0u) { scope_lr[0][scope_m % 96u] = l[i]; scope_lr[1][scope_m % 96u] = r[i]; scope_m++; }
     }
 }

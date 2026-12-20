@@ -1,4 +1,4 @@
-# D.R.E.A.M manual (layer 3: the FX bus)
+# D.R.E.A.M manual (layer 4: keys and arp)
 
 ## The intro
 At power-on the night falls on a distant planet: stars, the sun rising over a neon grid, two moons, the astronaut, then the D.R.E.A.M logo. Press any key or button to skip it.
@@ -11,9 +11,10 @@ At power-on the night falls on a distant planet: stars, the sun rising over a ne
 | SEQ | The drum grid; press again for the chords |
 | ENV | The sound of the pad and the bass |
 | FX | The FX bus: delay, reverb, tape, sends, NIGHT |
+| ARP | The arp and the keys' sound |
 | GLO | The test panel (flash, CPU, dropouts, voices, 1 or 2 cores); GLO again to go back |
 | PRESET | HOME and the drum grid: the groove (NIGHT DRIVE, CHILL HOP, DREAM POP, SLOW JAM, OUTRUN, VAPOR, SUNSET, EMPTY). The chords: the progression |
-| SELECT | The drum grid: the drum. The chords: the slot. The sound: PAD or BASS |
+| SELECT | The drum grid: the drum. The chords: the slot. The sound: PAD, BASS or KEYS |
 
 ## The planet (HOME)
 The grid rolls a line a beat and the sun pulses on every kick. The panel shows the chords (the one playing lit) and the bar. The keys play the pad over the beat.
@@ -65,8 +66,24 @@ One chord a bar, 4 or 8 of them, in a key. The pad plays them (its voicing stays
 | BASS AMP | ATTACK | DECAY | SUSTAIN | RELEASE |
 | BASS OUT | DRIVE | OCTAVE | - | LEVEL |
 
+## The arp (ARP)
+The arp plays the KEYS sound: the chord track's notes, walked one at a time (or all together, CHORD), over 1 to 3 octaves from LOW up. **Hold keys on this page while it plays** and it walks your notes instead (HELD shows at the top). Stopped, the keys play the KEYS sound. The screen is a piano roll of the last two bars. **PRESET** chooses the sound: DX RHODES, GLASS EP, BELLS, MARIMBA, CRYSTAL, KALIMBA, PLUCK, SOFT BRASS.
+
+| Page | K1 | K2 | K3 | K4 |
+|---|---|---|---|---|
+| 1 | MODE (UP, DOWN, UP-DN, RANDOM, CHORD, OFF) | RATE (1/4, 1/8, 1/16) | OCTAVE (1-3) | GATE |
+| 2 | SOUND | LOW (the lowest note) | BRIGHT | LEVEL |
+
+## The keys' sound (ENV, SELECT to KEYS)
+A four-operator FM sound (the DX family's). **PRESET** chooses it; two pages of controls:
+
+| Page | K1 | K2 | K3 | K4 |
+|---|---|---|---|---|
+| 1 | BRIGHT (the FM's depth) | DECAY | TAIL (release) | DETUNE |
+| 2 | VIB (vibrato) | ATTACK | SPREAD (stereo) | LEVEL |
+
 ## The FX (FX)
-Every part sends to one tape delay and one reverb; the whole mix then goes through a tape stage. The screen is a vectorscope: the mix's left against its right (wide sounds spread out, mono ones stand up straight). **EDIT** steps through five pages:
+Every part sends to one tape delay and one reverb; the whole mix then goes through a tape stage. The screen is a vectorscope: the mix's left against its right (wide sounds spread out, mono ones stand up straight). **EDIT** steps through six pages:
 
 | Page | K1 | K2 | K3 | K4 |
 |---|---|---|---|---|
@@ -74,7 +91,8 @@ Every part sends to one tape delay and one reverb; the whole mix then goes throu
 | REVERB | SIZE | DAMP | PRE (pre-delay) | MIX |
 | TAPE | DRIVE | WOW (wow and flutter) | HISS | AGE (rolls the top off) |
 | SENDS | PAD D (pad to delay) | PAD R (pad to reverb) | DRM D | DRM R |
-| SENDS 2 | BAS D | BAS R | NIGHT (opens delay and reverb together, darkens the tape) | D>REV (the echoes into the reverb) |
+| SENDS 2 | BAS D | BAS R | KEY D | KEY R |
+| MASTER | NIGHT (opens delay and reverb together, darkens the tape) | D>REV (the echoes into the reverb) | WIDTH (the mix's stereo width) | - |
 
 Each drum sends its own share (the snare and the clap the most, the kick hardly). When the tempo changes, the delay glides to its new time, like tape.
 
