@@ -6,7 +6,7 @@
 #include "fastmath.h"
 #include "logo.h"
 #include "titles.h"
-#define DREAM_VERSION "0.6-DEV"
+#define DREAM_VERSION "0.8-DEV"
 
 /* ================================================================ settings === */
 #define SET_MAGIC 0x44524D31u            /* "DRM1" */
@@ -39,6 +39,7 @@ static void settings_load(void)
 #include "keys.c"
 #include "fx.c"
 #include "song.c"
+#include "perform.c"
 #include "scene.c"
 
 /* =================================================================== sound === */
@@ -103,6 +104,13 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     synths_block(pl, pr, bb, n);                     /* the pad and the bass, the chord track */
     if (!on2 || plat_cpu2_wait() != 0)
         drum_job(0);                                 /* one core, or the second dropped it: here */
+    {   /* PUMP: the kicks of this block duck the pad, the bass and the keys */
+        uint16_t kicks[MAX_EV];
+        int nk = 0;
+        for (uint32_t e = 0; e < ev_n; e++)
+            if ((pat.on[D_KICK] >> ev_step[e] & 1u) && !(mutes & M_DRM) && !perf.fill) kicks[nk++] = ev_at[e];
+        perf_duck(pl, pr, bb, kbl, kbr, kicks, nk, n);
+    }
     for (uint32_t k = 0; k < n; k++) {               /* the mix, and what each part sends to the FX */
         dl[k] = pl[k] + bb[k] + dbl[k] + kbl[k];
         dr[k] = pr[k] + bb[k] + dbr[k] + kbr[k];
@@ -110,7 +118,9 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         sr[k] = pr[k] * pad_d + bb[k] * bas_d + dbs[k] * drm_d + kbr[k] * key_d;
         rv[k] = 0.5f * (pl[k] + pr[k]) * pad_r + bb[k] * bas_r + dbs[k] * drm_r + 0.5f * (kbl[k] + kbr[k]) * key_r;
     }
+    perf_rise(dl, dr, rv, n);                        /* RISE: noise into the mix and the reverb */
     fx_process(dl, dr, sl, sr, rv, n);
+    perf_master(dl, dr, n);                          /* FILTER and TAPE on the finished mix */
     for (uint32_t k = 0; k < n; k++) {
         gain_now += (gain - gain_now) * 0.004f;
         lr[2 * k] = (int32_t)(soft(dl[k] * 1.1f) * gain_now);
@@ -216,14 +226,15 @@ static void mini_knob(int32_t cx, int32_t cy, int32_t r, int32_t v, uint16_t c)
 }
 
 /* ================================================================ the UI === */
-enum { ST_INTRO, ST_HOME, ST_SEQ, ST_CHORDS, ST_SOUND, ST_FX, ST_ARP, ST_SYS, ST_DREAM, ST_SONG };
+enum { ST_INTRO, ST_HOME, ST_SEQ, ST_CHORDS, ST_SOUND, ST_FX, ST_ARP, ST_SYS, ST_DREAM, ST_SONG, ST_PERF };
 static struct {
     uint8_t stage, diag, lane, page;              /* page: the grid's knob page (0 TUNE..LEVEL, 1 SNAP..PAN) */
     uint32_t audition_at;
     uint8_t slot, cpage, spage, eng, last_grid, fpage, apage, prev_stage, set_dirty;
     uint32_t trans_at, frame, glint_at, act_seen[5], act_at[5];
     uint8_t last_chord, sslot, have[NSONG];
-    uint32_t save_down;                   /* SAVE went down (0: not held, or its hold already acted) */   /* eng: PAD 0, BASS 1, KEYS 2 */   /* the chord slot, the chords' and sound's pages, PAD 0 / BASS 1 */
+    uint32_t save_down;
+    uint32_t rise_t0;                     /* the RISE key went down (0: not held) */                   /* SAVE went down (0: not held, or its hold already acted) */   /* eng: PAD 0, BASS 1, KEYS 2 */   /* the chord slot, the chords' and sound's pages, PAD 0 / BASS 1 */
     uint32_t t0, last_draw, keys, btn;
     uint8_t chime_off, bell1, bell2;
     char msg[2][24];
@@ -822,6 +833,98 @@ static void draw_fx(void)
     cv_oy = 0;
 }
 
+/* -------------------------------------------------------------- PERFORM */
+/* a big neon knob: the dim ring, the value's arc (from the top when it goes both ways), a pointer and a glow */
+static void big_knob(float cx, float cy, float rad, int32_t v, uint16_t c, int bipolar)
+{
+    int32_t cr, cg, cb;
+    float a0 = bipolar ? 4.712f : 2.356f, a1 = 2.356f + 4.712f * (float)v / 100.0f, lo = fm_minf(a0, a1), hi = fm_maxf(a0, a1);
+    px_unpack(c, &cr, &cg, &cb);
+    disc(cx, cy, rad - 4.0f, 11, 16, 51, 256);
+    for (float a = 2.356f; a <= 7.069f; a += 0.025f) {
+        int lit = a >= lo && a <= hi;
+        for (float w = -2.0f; w <= 2.0f; w += 1.0f) {
+            int32_t x = (int32_t)(cx + (rad + w) * fm_cosf(a)), y = (int32_t)(cy + (rad + w) * fm_sinf(a));
+            if (lit) glow(x, y, cr, cg, cb, w == 0.0f ? 256 : 150);
+            else blend(x, y, 30, 26, 61, 256);
+        }
+        if (lit) glow((int32_t)(cx + (rad + 4.0f) * fm_cosf(a)), (int32_t)(cy + (rad + 4.0f) * fm_sinf(a)), cr, cg, cb, 50);
+    }
+    wu_line(cx, cy, cx + (rad - 6.0f) * fm_cosf(a1), cy + (rad - 6.0f) * fm_sinf(a1), 232, 230, 245, 256);
+    disc(cx, cy, 3.5f, cr, cg, cb, 256);
+}
+
+static void draw_perf(uint32_t now)
+{
+    static const char *const TRICK[6] = {"FILL", "LOOP", "TAPE", "RISE", "KEY-", "KEY+"};
+    static const char *const TR[5] = {"DRM", "BAS", "PAD", "KEY", "ARP"};
+    char t[48];
+    t[0] = 0; cat(t, "KEY "); cat(t, NOTE_NAME[hx.key]); cat(t, "  .  "); catn(t, tempo.bpm); cat(t, " BPM  .  "); cat(t, SCENE_NAME[scene_cur]);
+    for (S0 = 0; S0 < 240; S0 += SH) {
+        cv_begin(SW, SH, C_BLACK);
+        cv_oy = -S0; cv_y0 = 0; cv_y1 = SH;
+        header(T_PERFORM, C_MAG, t);
+        for (int k = 0; k < NSCENE; k++) {                        /* the scenes */
+            int32_t x = 6 + k * 58, y = 42;
+            char sc[12];
+            int on = k == scene_cur, nx = k == scene_next && (now / 200u) & 1u;
+            sc[0] = 0; cat(sc, SCENE_NAME[k]);
+            if (on || nx) box(x, y, 54, 16, nx ? C_YELLOW : C_MAG, 256);
+            else frame_rect(x, y, 54, 16, RGB(75, 22, 112), 256);
+            cv_text(x + (54 - text_w(&FONT_XS, sc)) / 2, y, &FONT_XS, sc, on || nx ? RGB(5, 4, 13) : C_LAV);
+        }
+        for (int k = 0; k < 5; k++) {                             /* the mutes */
+            static const uint16_t TC[5] = {RGB(255, 46, 151), RGB(0, 240, 255), RGB(228, 0, 255), RGB(255, 138, 31), RGB(255, 229, 59)};
+            int32_t x = 6 + k * 46, y = 62;
+            int m = mutes >> k & 1u;
+            if (m) frame_rect(x, y, 43, 15, RGB(75, 22, 112), 256);
+            else { box(x, y, 43, 15, TC[k], now - ui.act_at[k] < 200u ? 230 : 110); }
+            cv_text(x + (43 - text_w(&FONT_XS, TR[k])) / 2, y, &FONT_XS, TR[k], m ? RGB(90, 76, 130) : RGB(5, 4, 13));
+        }
+        {   /* the macros */
+            static const char *const MN[4] = {"FILTER", "NIGHT", "PUMP", "RISE"};
+            static const uint16_t MC[4] = {RGB(0, 240, 255), RGB(228, 0, 255), RGB(255, 46, 151), RGB(255, 138, 31)};
+            int32_t mv[4] = {perf.filter, fxp[FX_NIGHT], perf.pump, perf.rise_now};
+            for (int k = 0; k < 4; k++) {
+                float cx = 32.0f + (float)k * 58.0f, cy = 110.0f;
+                char v[12];
+                v[0] = 0;
+                big_knob(cx, cy, 20.0f, mv[k], MC[k], k == 0);
+                if (k == 0) cat(v, perf.filter < 48 ? "LOW" : perf.filter > 52 ? "HIGH" : "OFF"); else catn(v, mv[k]);
+                cv_text((int32_t)cx - text_w(&FONT_XS, MN[k]) / 2, 134, &FONT_XS, MN[k], MC[k]);
+                cv_text((int32_t)cx - text_w(&FONT_XS, v) / 2, 148, &FONT_XS, v, C_INK);
+            }
+        }
+        if (S0 + SH > 166) {
+            for (int d = 0; d < 7; d++) {                         /* the chord keys */
+                int32_t x = 6 + d * 33, y = 168;
+                char nm[12];
+                chord_t c = degree_chord(d);
+                int on = perf.live == d;
+                chord_name(&c, nm);
+                nm[5] = 0;
+                if (on) box(x, y, 31, 30, C_CYAN, 256);
+                else { box(x, y, 31, 30, RGB(42, 14, 74), 200); box(x, y, 31, 2, RGB(228, 0, 255), 200); }
+                cv_text(x + (31 - text_w(&FONT_XS, DEG_NAME[d])) / 2, y + 1, &FONT_XS, DEG_NAME[d], on ? RGB(5, 4, 13) : C_SOFT);
+                cv_text(x + (31 - text_w(&FONT_XS, nm)) / 2, y + 14, &FONT_XS, nm, on ? RGB(5, 4, 13) : C_INK);
+            }
+            for (int k = 0; k < 6; k++) {                         /* the tricks (black keys) */
+                int32_t x = 6 + k * 38, y = 204;
+                int on = (k == 0 && perf.fill) || (k == 1 && perf.rep) || (k == 2 && perf.tape) || (k == 3 && ui.rise_t0) ||
+                         (k == 4 && perf.key_req < 0) || (k == 5 && perf.key_req > 0);
+                if (on) box(x, y, 36, 16, C_YELLOW, 256);
+                else frame_rect(x, y, 36, 16, RGB(110, 96, 150), 256);
+                cv_text(x + (36 - text_w(&FONT_XS, TRICK[k])) / 2, y, &FONT_XS, TRICK[k], on ? RGB(5, 4, 13) : C_LAV);
+            }
+            cv_text(6, 223, &FONT_XS, "SEL + WHITE KEYS: MUTES, SCENES", RGB(110, 96, 150));
+        }
+        finish_strip();
+        cv_blit(0, (uint32_t)S0);
+    }
+    S0 = 0;
+    cv_oy = 0;
+}
+
 /* --------------------------------------------------------------- DREAM */
 static void dream_row(int r, char *v)               /* what a row of the DREAM page shows */
 {
@@ -966,7 +1069,7 @@ static void knob(int e, int32_t d)
 {
     char v[16];
     if (!d) return;
-    if (ui.stage != ST_SYS && ui.stage != ST_SONG && ui.stage != ST_DREAM) song_dirty = 1;
+    if (ui.stage != ST_SYS && ui.stage != ST_SONG && ui.stage != ST_DREAM && ui.stage != ST_PERF) song_dirty = 1;
     v[0] = 0;
     int st = d > 0 ? 1 : -1;
     if (ui.stage == ST_CHORDS) {                                  /* the chord track */
@@ -992,6 +1095,19 @@ static void knob(int e, int32_t d)
             else if (e == EN_K3) { pd[PD_PUMP] = (uint8_t)clamp((int32_t)pd[PD_PUMP] + d * 2, 0, 100); catn(v, pd[PD_PUMP]); app_say("PUMP", v); }
             else { hx.len = hx.len == 4 ? 8 : 4; if (ui.slot >= hx.len) ui.slot = 0; catn(v, hx.len); cat(v, " CHORDS"); app_say("LENGTH", v); }
         }
+        return;
+    }
+    if (ui.stage == ST_PERF) {                                    /* PERFORM: the macros */
+        if (e == EN_K1) {                                         /* it catches at the middle (off): 4 detents to go on */
+            static int32_t held;
+            int32_t f = (int32_t)perf.filter + d * 2;
+            if (perf.filter == 50 && held < 4) { held += d > 0 ? d : -d; f = 50; }
+            else if ((perf.filter < 50 && f >= 50) || (perf.filter > 50 && f <= 50)) { f = 50; held = 0; }
+            perf.filter = (uint8_t)clamp(f, 0, 100);
+            app_say("FILTER", perf.filter < 48 ? "LOW" : perf.filter > 52 ? "HIGH" : "OFF");
+        } else if (e == EN_K2) { fxp[FX_NIGHT] = (uint8_t)clamp((int32_t)fxp[FX_NIGHT] + d * 2, 0, 100); catn(v, fxp[FX_NIGHT]); app_say("NIGHT", v); }
+        else if (e == EN_K3) { perf.pump = (uint8_t)clamp((int32_t)perf.pump + d * 2, 0, 100); catn(v, perf.pump); app_say("PUMP", v); }
+        else if (e == EN_K4) { perf.rise = (uint8_t)clamp((int32_t)perf.rise + d * 2, 0, 100); catn(v, perf.rise); app_say("RISE", v); }
         return;
     }
     if (ui.stage == ST_DREAM) {                                   /* DREAM: how it rolls; PRESET rolls again */
@@ -1109,6 +1225,7 @@ static void input(void)
         if (bdown >> B_ENV & 1u) ui.stage = ST_SOUND;
         if (bdown >> B_FX & 1u) ui.stage = ST_FX;
         if (bdown >> B_ARP & 1u) ui.stage = ST_ARP;
+        if (bdown >> B_LFO & 1u) ui.stage = ST_PERF;
         if ((bdown >> B_EDIT & 1u) && ui.stage == ST_ARP) { ui.apage ^= 1u; app_say("EDIT", ui.apage ? "SOUND LOW BRIGHT LEVEL" : "MODE RATE OCTAVE GATE"); }
         if ((bdown >> B_EDIT & 1u) && ui.stage == ST_FX) { ui.fpage = (uint8_t)((ui.fpage + 1u) % NFXPAGE); app_say("PAGE", FX_PAGE[ui.fpage]); }
         if ((bdown >> B_EDIT & 1u) && ui.stage == ST_CHORDS) { ui.cpage ^= 1u; app_say("EDIT", ui.cpage ? "BASS PAD PUMP LENGTH" : "ROOT TYPE VOICE KEY"); }
@@ -1156,7 +1273,39 @@ static void input(void)
         for (int e = 0; e < NE; e++) knob(e, plat_enc(e));
         for (uint32_t k = 0; k < NKEYS; k++) {
             uint32_t bit = 1u << k;
-            if (ui.stage == ST_HOME && sel_held) {                /* SEL + a white key: 1-5 mute a part, 6-9 a scene */
+            if (ui.stage == ST_PERF && !sel_held) {               /* PERFORM: white keys the chords, black keys the tricks */
+                int w = white_index(k), bi = black_index(k);
+                if ((kdown & bit) && w >= 0 && w < 7) {
+                    hx.ch[8] = degree_chord(w);
+                    perf.live = (int8_t)w;
+                    chord_live = 1;
+                    if (!clk.run) audition_req = 8;
+                } else if ((kup & bit) && w >= 0 && w < 7 && perf.live == w) {
+                    perf.live = -1;
+                    chord_live = 0;
+                    if (!clk.run) audition_req = -2;
+                }
+                if (bi >= 0 && bi < 6 && (kdown & bit)) {
+                    if (bi == 0) perf.fill = 1;
+                    else if (bi == 1) perf.rep = 1;
+                    else if (bi == 2) perf.tape = 1;
+                    else if (bi == 3) ui.rise_t0 = now;
+                    else {
+                        int8_t dk = bi == 4 ? -1 : 1;
+                        if (clk.run) perf.key_req = dk;
+                        else { hx.key = (uint8_t)((hx.key + 12 + dk) % 12); vl_np = 0; }
+                        song_dirty = 1;
+                        app_say("KEY", NOTE_NAME[(hx.key + 12 + (clk.run ? dk : 0)) % 12]);
+                    }
+                } else if (bi >= 0 && bi < 4 && (kup & bit)) {
+                    if (bi == 0) perf.fill = 0;
+                    else if (bi == 1) perf.rep = 0;
+                    else if (bi == 2) perf.tape = 0;
+                    else ui.rise_t0 = 0;
+                }
+                continue;
+            }
+            if ((ui.stage == ST_HOME || ui.stage == ST_PERF) && sel_held) {   /* SEL + a white key: 1-5 mute a part, 6-9 a scene */
                 int w = white_index(k);
                 if (kdown & bit) {
                     static const char *const TR[5] = {"DRUMS", "BASS", "PAD", "KEYS", "ARP"};
@@ -1209,7 +1358,14 @@ static void input(void)
         arp_held = ui.stage == ST_ARP && clk.run ? keys : 0u;     /* the arp walks the keys held on its page */
         if (ui.stage == ST_DREAM)                                 /* the locks on the white keys */
             for (int i = 0; i < NLOCK; i++) if (dr.lock >> i & 1u) lit |= 1u << WHITE[i];
-        if (ui.stage == ST_HOME && sel_held) {                    /* SEL held: the parts playing, and the scene */
+        if (ui.stage == ST_PERF && !sel_held) {                   /* PERFORM: the chord key held, the tricks on */
+            if (perf.live >= 0) lit |= 1u << WHITE[perf.live];
+            if (perf.fill) lit |= 1u << BLACK[0];
+            if (perf.rep) lit |= 1u << BLACK[1];
+            if (perf.tape) lit |= 1u << BLACK[2];
+            if (ui.rise_t0) lit |= 1u << BLACK[3];
+        }
+        if ((ui.stage == ST_HOME || ui.stage == ST_PERF) && sel_held) {   /* SEL held: the parts playing, and the scene */
             for (int i = 0; i < 5; i++) if (!(mutes >> i & 1u)) lit |= 1u << WHITE[i];
             lit |= 1u << WHITE[5 + scene_cur];
         }
@@ -1226,7 +1382,7 @@ static void input(void)
     }
     ui.keys = keys;
     ui.btn = btn;
-    leds = btn | (clk.run ? LED_PLAY_GREEN : 0u) | (ui.stage == ST_SEQ || ui.stage == ST_CHORDS ? 1u << B_SEQ : 0u) | (ui.stage == ST_SOUND ? 1u << B_ENV : 0u) | (ui.stage == ST_FX ? 1u << B_FX : 0u) | (ui.stage == ST_ARP ? 1u << B_ARP : 0u) | (ui.stage == ST_SYS ? 1u << B_GLO : 0u) | (song_dirty ? 1u << B_SAVE : 0u) | (ui.stage == ST_DREAM ? 1u << B_REC : 0u) | (scene_next >= 0 && (now / 200u) & 1u ? 3u << B_OCTDN : 0u) | (ui.stage == ST_SEQ && ui.page ? 1u << B_EDIT : 0u);
+    leds = btn | (clk.run ? LED_PLAY_GREEN : 0u) | (ui.stage == ST_SEQ || ui.stage == ST_CHORDS ? 1u << B_SEQ : 0u) | (ui.stage == ST_SOUND ? 1u << B_ENV : 0u) | (ui.stage == ST_FX ? 1u << B_FX : 0u) | (ui.stage == ST_ARP ? 1u << B_ARP : 0u) | (ui.stage == ST_SYS ? 1u << B_GLO : 0u) | (song_dirty ? 1u << B_SAVE : 0u) | (ui.stage == ST_DREAM ? 1u << B_REC : 0u) | (ui.stage == ST_PERF ? 1u << B_LFO : 0u) | (scene_next >= 0 && (now / 200u) & 1u ? 3u << B_OCTDN : 0u) | (ui.stage == ST_SEQ && ui.page ? 1u << B_EDIT : 0u);
     plat_glow(1);
     plat_leds(leds, keys | lit);
 }
@@ -1274,6 +1430,11 @@ void app_frame(void)
     }
     for (int k = 0; k < 5; k++)                                  /* the parts that played: their lights */
         if (act_n[k] != ui.act_seen[k]) { ui.act_seen[k] = act_n[k]; ui.act_at[k] = now; }
+    perf.rise_now = (uint8_t)(ui.rise_t0 ? clamp((int32_t)perf.rise + (int32_t)((now - ui.rise_t0) / 30u), 0, 100) : perf.rise);   /* the RISE key builds over 3 s */
+    if (ui.stage != ST_PERF && (perf.fill | perf.rep | perf.tape | (ui.rise_t0 != 0) | (perf.live >= 0))) {   /* left the page: the tricks let go */
+        perf.fill = perf.rep = perf.tape = 0; ui.rise_t0 = 0;
+        if (perf.live >= 0) { perf.live = -1; chord_live = 0; if (!clk.run) audition_req = -2; }
+    }
     if (chord_now != ui.last_chord) { ui.last_chord = chord_now; if (clk.run) ui.glint_at = now; }
     if (now - ui.last_draw >= (set.fps == 0 ? 33u : set.fps == 1 ? 50u : 66u)) {
         ui.last_draw = now;
@@ -1286,6 +1447,7 @@ void app_frame(void)
         else if (ui.stage == ST_SYS) draw_sys();
         else if (ui.stage == ST_DREAM) draw_dream();
         else if (ui.stage == ST_SONG) draw_songs();
+        else if (ui.stage == ST_PERF) draw_perf(now);
         else draw_scene(ui.stage == ST_INTRO ? t : 100000u, now, ui.stage == ST_HOME);
     }
 }
@@ -1316,6 +1478,10 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "fpage")) *got = ui.fpage;
     else if (!strcmp(what, "keysv")) *got = keys_voices();
     else if (!strcmp(what, "scene")) *got = scene_cur;
+    else if (!strcmp(what, "filter")) *got = perf.filter;
+    else if (!strcmp(what, "live")) *got = perf.live;
+    else if (!strcmp(what, "chordnow")) *got = chord_now;
+    else if (!strcmp(what, "tape")) *got = ts.on;
     else if (!strcmp(what, "mutes")) *got = mutes;
     else if (!strcmp(what, "songslot")) *got = song_slot;
     else if (!strcmp(what, "dirty")) *got = song_dirty;

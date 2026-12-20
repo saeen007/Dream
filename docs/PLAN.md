@@ -32,7 +32,7 @@ Juno chorus (I, II, I+II) · tape delay (dotted 8th default) · dark reverb (hal
 - Variations: mutate drums, arp or voicings alone.
 - Scenes A–D (intro, verse, chorus, break).
 
-## Live play
+## Live play (done in layer 7: PERFORM, on LFO)
 - Chord keys in the song's key; bass and arp follow.
 - Macros: FILTER, NIGHT, PUMP, RISE.
 - Mutes, fills, beat repeat, tape stop, scene switch on the next bar, key change.

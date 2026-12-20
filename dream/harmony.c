@@ -18,8 +18,9 @@ typedef struct { uint8_t root, q, len, push; } chord_t;   /* root: 0..11 above t
                                                           * push: it comes 0..2 sixteenths early */
 static struct {
     uint8_t key, len, voicing, prog;              /* key 0..11 (C..B), 4 or 8 chords, the spread, the bank's number */
-    chord_t ch[8];
+    chord_t ch[9];                                /* 8 slots; [8]: a chord key's chord (PERFORM) */
 } hx;
+static volatile uint8_t chord_live;            /* a chord key is held: it plays instead of the chord track */
 
 /* the progressions, roots above the key (C here): Fmaj7 Em7 Am9 G6 is IV iii vi V */
 #define NPROG 8
@@ -52,12 +53,15 @@ static uint32_t prog_steps(void)                     /* the progression's length
 /* the chord playing at a step since PLAY: each starts at its place, its push earlier */
 static int chord_at(uint32_t abs_step)
 {
+    if (chord_live) return 8;
+    {
     uint32_t L = prog_steps(), pos = abs_step % L, start[8], st = 0;
     for (int i = 0; i < hx.len; i++) { start[i] = st; st += chord_steps(i); }
     if (hx.ch[0].push && pos >= L - hx.ch[0].push) return 0;            /* the first, pushed over the loop's end */
     for (int i = hx.len - 1; i >= 1; i--)
         if (pos + hx.ch[i].push >= start[i]) return i;
     return 0;
+    }
 }
 
 static void harmony_defaults(void)

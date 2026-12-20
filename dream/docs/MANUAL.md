@@ -1,4 +1,4 @@
-# D.R.E.A.M manual (layer 6: songs, scenes, DREAM)
+# D.R.E.A.M manual (layer 7: PERFORM)
 
 ## The intro
 At power-on the night falls on a distant planet: stars, the sun rising over a neon grid, two moons, the astronaut, then the D.R.E.A.M logo. Press any key or button to skip it.
@@ -12,6 +12,7 @@ At power-on the night falls on a distant planet: stars, the sun rising over a ne
 | ENV | The sound of the pad and the bass |
 | FX | The FX bus: delay, reverb, tape, sends, NIGHT |
 | ARP | The arp and the keys' sound |
+| LFO | PERFORM: the page for playing live |
 | REC | DREAM: roll a song idea (REC again there: roll) |
 | SAVE | Tap: save the song. Hold: SONGS (8 slots). SAVE lights when the song has changes not saved |
 | OCT- / OCT+ | The scene before / after (A INTRO, B VERSE, C CHORUS, D BREAK); while playing, on the next bar |
@@ -30,6 +31,29 @@ The grid rolls a line a beat, the sun pulses on every kick and the astronaut's v
 | K4 | The drums' level |
 
 **SEL held on HOME:** the first five white keys mute or unmute DRUMS, BASS, PAD, KEYS, ARP (their lights show what plays; a muted part's light is struck through); the next four white keys jump to scene A, B, C, D. A muted part plays no new notes; what is sounding rings out.
+
+## PERFORM (LFO)
+The page for playing live. At the top the scenes and the parts (SEL held: the first five white keys mute, the next four pick the scene, as on HOME); in the middle four big knobs; below, the chord keys and the tricks. The tricks let go when you leave the page.
+
+| Knob | On PERFORM |
+|---|---|
+| K1 FILTER | Left of the middle: a low-pass on the whole mix; right: a high-pass. It catches at the middle (off) for a few clicks, so you can find it in the dark |
+| K2 NIGHT | The FX's NIGHT: opens the delay and reverb on everything |
+| K3 PUMP | The pad, bass and keys duck on every kick |
+| K4 RISE | White noise swept upward, washed into the reverb |
+
+**White keys 1-7: chord keys.** The seven chords of the key (I, ii, iii, IV, V, vi, vii, as the key has them: Cmaj7, Dm7, ...). Hold one and it plays instead of the chord track: the pad, the bass and the arp follow it. Let go and the track carries on. Stopped, a chord key plays the pad.
+
+**Black keys: the tricks** (they light while on).
+
+| Key | Trick |
+|---|---|
+| 1 FILL | A snare and tom roll, louder through each beat, while held |
+| 2 LOOP | The drums repeat the beat they were in, while held |
+| 3 TAPE | The whole mix slows to a stop like a tape machine; held long, it stays silent. Let go and it is back at once |
+| 4 RISE | A riser that builds from the RISE knob up to full over 3 s while held |
+| 5 KEY- | The song a semitone down, at the next bar |
+| 6 KEY+ | The song a semitone up, at the next bar |
 
 ## Songs and scenes
 A song is everything you hear: tempo, swing, key, the sounds, the FX, the kits, and four scenes. A **scene** is a section: its drum pattern, its chords, the bass's and the pad's patterns, the arp's mode and which parts are muted. Change anything and it belongs to the scene you're in. The HOME panel shows the scenes (the one playing lit, the one coming blinking). A new song has NIGHT DRIVE in all four: A without drums, bass and arp, B without the arp, C with everything, D without drums.

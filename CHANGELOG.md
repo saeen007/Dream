@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8 (layer 7: PERFORM)
+- PERFORM (the LFO button): a page for playing live, with the scenes, the mutes, four big neon knobs, seven chord keys and six tricks.
+- Macros: FILTER (a low-pass to the left, a high-pass to the right, on the whole mix; it catches at the middle, which is off), NIGHT, PUMP (the pad, bass and keys duck on every kick) and RISE (white noise swept upward into the reverb).
+- Chord keys: the seven white keys play the key's seven chords (I to vii) instead of the chord track while held; the pad, bass and arp follow. Stopped, they play the pad.
+- Tricks on the black keys: FILL (a snare and tom roll while held), LOOP (the drums repeat the beat they were in), TAPE (the mix slows to a stop like a tape machine, and comes back when let go), RISE (a riser that builds over 3 s while held), KEY- / KEY+ (the song a semitone down or up, at the next bar).
+- SEL held on PERFORM works as on HOME: mutes and scenes.
+
 ## 0.7 (layer 6: songs, scenes, DREAM)
 - Songs: everything you hear, with four scenes (A INTRO, B VERSE, C CHORUS, D BREAK). Eight song slots in the flash (SAVE: save; hold SAVE: SONGS; EDIT there: load; REC there: new); the last one comes back at power-on. Saving no longer silences the sound (the erase runs in 1 ms slices).
 - Scenes: OCT- / OCT+, or SEL + white keys 6-9 on HOME; while playing they change on the next bar. Each scene has its drums, chords, bass and pad patterns, arp mode and mutes.
