@@ -5,6 +5,9 @@
 - Clock: 16 steps, sample-accurate, tempo 60-160, swing; eight grooves to start from.
 - Drum grid (SEQ): white keys edit steps (SEL + key: accent), black keys play the drums.
 - The planet's grid rolls with the beat and its sun pulses on the kick. GLO shows the test panel.
+- Every drum has eight controls, kept per kit: TUNE, DECAY, TONE, LEVEL / SNAP, DRIVE, GATE, PAN (two pages, EDIT). Turning one while stopped plays the drum.
+- A new snare: a two-tone body, a band-passed wire rattle, a lighter gated room (GATE turns it up); the body now leads.
+- HOME's knobs: tempo, swing, kit, drum level.
 - Faster drums: cheap sine and soft clip, envelopes kept out of denormals (the kick went from ~15 to ~2.5 us a block).
 
 ## 0.1 (layer 0: skeleton)

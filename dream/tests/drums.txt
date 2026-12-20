@@ -23,14 +23,32 @@ turn PRESET 1
 wait 100
 expect groove 1
 shot seq_groove2.png
+turn K2 3
+wait 50
+expect par1 56
+tap EDIT
+wait 50
+expect page 1
+turn K3 5
+wait 50
+expect par6 10
+shot seq_page2.png
+tap EDIT
+tap HOME
+wait 50
 turn K1 8
 wait 50
 expect bpm 100
+turn K4 -5
+wait 50
+expect level 70
 wait 2000
 wavstop
 tap PLAY
 wait 100
 expect running 0
+tap SEQ
+wait 50
 tap HOME
 wait 100
 expect stage 1

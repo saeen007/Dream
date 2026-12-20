@@ -71,6 +71,7 @@ void app_panic(void)
 void app_init(void)
 {
     pad_init();
+    drum_defaults();
     groove_load(0);
     save_state = 0;                      /* (a restart in the simulator keeps RAM) */
     settings_load();
@@ -132,10 +133,25 @@ static void frame_rect(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c, i
     box(x, y + 1, 1, h - 2, c, a); box(x + w - 1, y + 1, 1, h - 2, c, a);
 }
 
+/* a small neon knob: a dim ring, the value's arc lit, a dot at its end */
+static void mini_knob(int32_t cx, int32_t cy, int32_t r, int32_t v, uint16_t c)
+{
+    int32_t cr, cg, cb;
+    float end = 2.356f + 4.712f * (float)v / 100.0f;
+    px_unpack(c, &cr, &cg, &cb);
+    for (float a = 2.356f; a <= 7.069f; a += 0.06f) {
+        float x = (float)cx + (float)r * fm_cosf(a), y = (float)cy + (float)r * fm_sinf(a);
+        if (a <= end) { glow((int32_t)x, (int32_t)y, cr, cg, cb, 256); glow((int32_t)x + 1, (int32_t)y, cr, cg, cb, 90); }
+        else blend((int32_t)x, (int32_t)y, 75, 22, 112, 256);
+    }
+    disc((float)cx + 0.5f + (float)(r - 4) * fm_cosf(end), (float)cy + 0.5f + (float)(r - 4) * fm_sinf(end), 1.6f, 232, 230, 245, 256);
+}
+
 /* ================================================================ the UI === */
 enum { ST_INTRO, ST_HOME, ST_SEQ };
 static struct {
-    uint8_t stage, diag, lane;
+    uint8_t stage, diag, lane, page;              /* page: the grid's knob page (0 TUNE..LEVEL, 1 SNAP..PAN) */
+    uint32_t audition_at;
     uint32_t t0, last_draw, keys, btn;
     uint8_t chime_off, bell1, bell2;
     char msg[2][24];
@@ -232,8 +248,8 @@ static void draw_home_panel(uint32_t now)
         cv_text(px0 + 8, py0 + 4, &FONT_XS, clk.run ? "PLAYING" : "STOPPED", clk.run ? C_CYAN : C_SOFT);
         cv_text(px0 + 70, py0 + 4, &FONT_XS, GROOVE[tempo.groove].name, C_INK);
     }
-    t[0] = 0; cat(t, "TEMPO "); catn(t, tempo.bpm); cat(t, "   SWING "); catn(t, tempo.swing); cat(t, "%   ");
-    cat(t, KIT_NAME[drm.kit]);
+    t[0] = 0; cat(t, "TEMPO "); catn(t, tempo.bpm); cat(t, "  SWING "); catn(t, tempo.swing); cat(t, "%  ");
+    cat(t, KIT_NAME[drm.kit]); cat(t, "  LVL "); catn(t, drm.level);
     cv_text(px0 + 8, py0 + 22, &FONT_XS, t, C_LAV);
     for (k = 0; k < NSTEP; k++) {                                 /* the bar: 16 lights, the step playing lit */
         int32_t x = px0 + 8 + k * 13, y = py0 + 42;
@@ -241,7 +257,7 @@ static void draw_home_panel(uint32_t now)
         box(x, y, 10, 6, on ? C_CYAN : beat ? RGB(75, 22, 112) : RGB(42, 14, 74), 256);
         if (on) frame_rect(x - 1, y - 1, 12, 8, C_CYAN, 120);
     }
-    cv_text(px0 + 8, py0 + 56, &FONT_XS, "PLAY  .  SEQ: DRUMS  .  GLO: TEST", C_SOFT);
+    cv_text(px0 + 8, py0 + 56, &FONT_XS, "K1 TEMPO  K2 SWING  K3 KIT  K4 LEVEL", C_SOFT);
 }
 
 /* -------------------------------------------------------- the planet scene */
@@ -301,7 +317,7 @@ static void draw_scene(uint32_t t, uint32_t now, int home)
 /* --------------------------------------------------------- the drum grid */
 #define GX 31                            /* the grid's left edge, its rows, its cells */
 #define GY 40
-#define GROW 16
+#define GROW 14
 #define GCELL 13
 static const stop_t SEQ_SKY[] = {{0, 5, 4, 13}, {150, 42, 14, 74}, {256, 122, 28, 110}};
 
@@ -359,13 +375,19 @@ static void draw_seq(uint32_t now)
                 }
             }
         }
-        if (S0 + SH > 216) {                                      /* the footer: what the knobs do */
-            box(0, 216, SW, 1, RGB(75, 22, 112), 256);
-            t[0] = 0; cat(t, "K1 TEMPO "); catn(t, tempo.bpm); cat(t, "   K2 SWING "); catn(t, tempo.swing); cat(t, "%");
-            cv_text(6, 217, &FONT_XS, t, C_LAV);
-            t[0] = 0; cat(t, "K3 "); cat(t, KIT_NAME[drm.kit]); cat(t, "   K4 "); cat(t, DRUM_SHORT[ui.lane]);
-            cat(t, " DECAY "); catn(t, drm.decay[ui.lane]);
-            cv_text(6, 228, &FONT_XS, t, C_SOFT);
+        if (S0 + SH > 196) {                                      /* the footer: the selected drum's four knobs */
+            const uint8_t *u = drm.par[drm.kit][ui.lane];
+            box(0, 196, SW, 1, RGB(75, 22, 112), 256);
+            for (k = 0; k < 4; k++) {
+                int pi = ui.page * 4 + k;
+                int32_t cx = 12 + k * 57, cy = 220;
+                mini_knob(cx, cy, 9, u[pi], LANE_C[ui.lane]);
+                cv_text(cx + 13, 201, &FONT_XS, PAR_NAME[pi], C_LAV);
+                t[0] = 0; catn(t, u[pi]);
+                cv_text(cx + 13, 216, &FONT_XS, t, C_INK);
+            }
+            box(228, 234, 4, 3, ui.page ? RGB(75, 22, 112) : C_INK, 256);   /* the page: two dots */
+            box(234, 234, 4, 3, ui.page ? C_INK : RGB(75, 22, 112), 256);
         }
         cv_blit(0, (uint32_t)S0);
     }
@@ -384,12 +406,26 @@ static void knob(int e, int32_t d)
     char v[16];
     if (!d) return;
     v[0] = 0;
+    if (e == EN_PRESET) { groove_load(clamp((int32_t)tempo.groove + (d > 0 ? 1 : -1), 0, NGROOVE - 1)); app_say("GROOVE", GROOVE[tempo.groove].name); return; }
+    if (e == EN_SELECT) { ui.lane = (uint8_t)clamp((int32_t)ui.lane + (d > 0 ? 1 : -1), 0, NDRUM - 1); app_say("DRUM", DRUM_NAME[ui.lane]); return; }
+    if (e < EN_K1 || e > EN_K4) return;
+    if (ui.stage == ST_SEQ) {                                     /* the grid: the selected drum's sound */
+        int pi = ui.page * 4 + (e - EN_K1);
+        uint8_t *u = &drm.par[drm.kit][ui.lane][pi];
+        uint32_t now = plat_ms();
+        *u = (uint8_t)clamp((int32_t)*u + d * 2, 0, 100);
+        catn(v, *u);
+        app_say(PAR_NAME[pi], v);
+        if (!clk.run && now - ui.audition_at > 140u) {            /* stopped: hear it */
+            ui.audition_at = now;
+            drum_hit(ui.lane, 1.0f);
+        }
+        return;
+    }
     if (e == EN_K1) { tempo.bpm = (uint16_t)clamp((int32_t)tempo.bpm + d, 60, 160); catn(v, tempo.bpm); cat(v, " BPM"); app_say("TEMPO", v); }
     else if (e == EN_K2) { tempo.swing = (uint8_t)clamp((int32_t)tempo.swing + d, 0, 60); catn(v, tempo.swing); cat(v, "%"); app_say("SWING", v); }
     else if (e == EN_K3) { drm.kit = (uint8_t)clamp((int32_t)drm.kit + (d > 0 ? 1 : -1), 0, NKIT - 1); app_say("KIT", KIT_NAME[drm.kit]); }
-    else if (e == EN_K4) { drm.decay[ui.lane] = (uint8_t)clamp((int32_t)drm.decay[ui.lane] + d * 2, 0, 100); catn(v, drm.decay[ui.lane]); app_say(DRUM_SHORT[ui.lane], v); }
-    else if (e == EN_PRESET) { groove_load(clamp((int32_t)tempo.groove + (d > 0 ? 1 : -1), 0, NGROOVE - 1)); app_say("GROOVE", GROOVE[tempo.groove].name); }
-    else if (e == EN_SELECT) { ui.lane = (uint8_t)clamp((int32_t)ui.lane + (d > 0 ? 1 : -1), 0, NDRUM - 1); app_say("LANE", DRUM_NAME[ui.lane]); }
+    else { drm.level = (uint8_t)clamp((int32_t)drm.level + d * 2, 0, 100); catn(v, drm.level); app_say("DRUMS", v); }
 }
 
 static void input(void)
@@ -413,6 +449,7 @@ static void input(void)
             if (clk.run) clk_stop = 1; else clk_start = 1;
         }
         if (bdown >> B_SEQ & 1u) ui.stage = ST_SEQ;
+        if ((bdown >> B_EDIT & 1u) && ui.stage == ST_SEQ) { ui.page ^= 1u; app_say("EDIT", ui.page ? "SNAP DRIVE GATE PAN" : "TUNE DECAY TONE LEVEL"); }
         if (bdown >> B_HOME & 1u) { if (ui.stage == ST_HOME) intro_start(); else ui.stage = ST_HOME; }
         if (bdown >> B_GLO & 1u) { ui.stage = ST_HOME; ui.diag ^= 1u; }
         for (int e = 0; e < NE; e++) knob(e, plat_enc(e));
@@ -448,7 +485,7 @@ static void input(void)
     }
     ui.keys = keys;
     ui.btn = btn;
-    leds = btn | (clk.run ? LED_PLAY_GREEN : 0u) | (ui.stage == ST_SEQ ? 1u << B_SEQ : 0u) | (ui.diag ? 1u << B_GLO : 0u);
+    leds = btn | (clk.run ? LED_PLAY_GREEN : 0u) | (ui.stage == ST_SEQ ? 1u << B_SEQ : 0u) | (ui.diag ? 1u << B_GLO : 0u) | (ui.stage == ST_SEQ && ui.page ? 1u << B_EDIT : 0u);
     plat_glow(1);
     plat_leds(leds, keys | lit);
 }
@@ -507,6 +544,10 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "bpm")) *got = tempo.bpm;
     else if (!strcmp(what, "groove")) *got = tempo.groove;
     else if (!strcmp(what, "kick_bits")) *got = pat.on[D_KICK];
+    else if (!strcmp(what, "page")) *got = ui.page;
+    else if (!strncmp(what, "par", 3)) *got = drm.par[drm.kit][ui.lane][atoi(what + 3) % NPAR];   /* parN: the selected drum's */
+    else if (!strcmp(what, "lane")) *got = ui.lane;
+    else if (!strcmp(what, "level")) *got = drm.level;
     else return 0;
     return 1;
 }
