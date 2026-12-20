@@ -1,0 +1,37 @@
+# D.R.E.A.M layer 0: the intro, the test page, the flash counter across power cycles
+wait 100
+splashshot splash.png
+wait 500
+shot intro_0600.png
+wait 700
+shot intro_1300.png
+wait 700
+shot intro_2000.png
+wav intro.wav
+wait 600
+shot intro_2600.png
+wait 700
+shot intro.png
+wait 2400
+expect stage 1
+expect saved 1
+expect boots 1
+shot test.png
+wavstop
+wait 3000
+key 0 down
+key 4 down
+key 7 down
+wait 400
+expect voices 3
+shot test_keys.png
+key 0 up
+key 4 up
+key 7 up
+power
+wait 300
+tap SEL
+wait 100
+expect stage 1
+expect boots 2
+expect loaded 1

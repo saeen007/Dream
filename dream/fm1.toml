@@ -1,0 +1,19 @@
+# D.R.E.A.M build settings (fm1-base tools/build.py)
+name = "DREAM"
+id_prefix = "FM-1_37326"       # "DREAM" on a phone keypad: dev FM-1_3732600, releases FM-1_37326XXYYZZ
+usb_manufacturer = "saeen007"
+usb_product = "D.R.E.A.M FM-1"
+o2 = []
+words = "words.tsv"
+cpu2 = true                    # the second core, for the render in later layers
+cpu2_fallback = true
+# the site and firmware.json
+tagline = "dreamwave, chillwave and synthwave in your pocket"
+repo = "https://github.com/saeen007/Dream"
+licence = "GPL-3.0"
+credits = "Built on fm1-base by Charles Vestal. Fonts: Audiowide and Chakra Petch (SIL OFL 1.1)."
+author = "Junaid Syed"
+description = "A pocket groovebox for dreamwave, chillwave and synthwave: drums, bass, pad, keys and arp over one chord track, a DREAM button for song ideas, and live scenes and macros."
+tags = ["groovebox", "synth", "sequencer"]
+install = "https://github.com/saeen007/Dream"
+screenshot = "dream/docs/img/intro.png"

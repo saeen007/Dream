@@ -1,3 +1,5 @@
 build/
 *.fwsc
 *.pyc
+__pycache__/
+dream/web/

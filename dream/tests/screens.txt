@@ -1,0 +1,8 @@
+# The manual's screenshots (dream/docs/img): ./build.sh host, then
+#   dream/build/host/dream_host dream/tests/screens.txt dream/docs/img
+wait 1300
+shot sunrise.png
+wait 2700
+shot intro.png
+wait 2000
+shot test.png
