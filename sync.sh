@@ -69,7 +69,7 @@ case "${1:-}" in
   host)  check_fm1; pull; copy; fonts
          (cd "$FM1" && python3 tools/build.py dream --host)
          mkdir -p "$APP/build/host/out"
-         for t in "$APP"/tests/intro.txt "$APP"/tests/drums.txt; do "$APP/build/host/dream_host" "$t" "$APP/build/host/out" | tail -1; done ;;
+         for t in "$APP"/tests/intro.txt "$APP"/tests/drums.txt "$APP"/tests/chords.txt; do "$APP/build/host/dream_host" "$t" "$APP/build/host/out" | tail -1; done ;;
   watch) check_fm1
          echo "watching github.com/saeen007/Dream every ${EVERY:-60} s (Ctrl+C to stop)"
          pull; copy; build && push_build || true

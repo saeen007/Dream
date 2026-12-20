@@ -1,0 +1,52 @@
+# D.R.E.A.M layer 2: the chord track, the pad, the bass, the chords and sound pages
+wait 400
+tap SEL
+wait 300
+expect stage 1
+tap PLAY
+wav loop.wav
+wait 300
+expect chord 0
+expect padv 4
+shot home_chords.png
+wait 2609
+expect chord 1
+wait 2609
+expect chord 2
+tap SEQ
+wait 50
+tap SEQ
+wait 300
+expect stage 3
+shot chords.png
+tap EDIT
+wait 300
+shot chords_page2.png
+tap EDIT
+tap ENV
+wait 300
+expect stage 4
+shot sound_pad.png
+tap EDIT
+tap EDIT
+wait 200
+shot sound_pad_amp.png
+turn SELECT 1
+wait 300
+shot sound_bass.png
+wait 4000
+wavstop
+tap PLAY
+wait 3000
+expect padv 0
+tap SEQ
+wait 50
+expect stage 3
+key 9 down
+wait 600
+expect padv 4
+expect slot_root 2
+shot chords_audition.png
+key 9 up
+wait 3000
+expect padv 0

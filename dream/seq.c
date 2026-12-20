@@ -87,6 +87,7 @@ static uint32_t clk_until(uint32_t left)
 /* this block's steps: where they fall (sample offsets) and which step; the drums play them (the second core) */
 #define MAX_EV 8
 static uint16_t ev_at[MAX_EV];
+static uint32_t ev_abs[MAX_EV];             /* the step's number since PLAY */
 static uint8_t ev_step[MAX_EV], ev_n;
 
 static void clk_block(uint32_t n)       /* the render, first: the steps that fall in this block */
@@ -98,7 +99,7 @@ static void clk_block(uint32_t n)       /* the render, first: the steps that fal
         if (c == 0) {                   /* a step falls here */
             uint32_t k = clk.steps % NSTEP;
             clk.step = (uint8_t)k;
-            if (ev_n < MAX_EV) { ev_at[ev_n] = (uint16_t)i; ev_step[ev_n] = (uint8_t)k; ev_n++; }
+            if (ev_n < MAX_EV) { ev_at[ev_n] = (uint16_t)i; ev_step[ev_n] = (uint8_t)k; ev_abs[ev_n] = clk.steps; ev_n++; }
             clk.to_next += step_len(clk.steps);
             clk.steps++;
             continue;

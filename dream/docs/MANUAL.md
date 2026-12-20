@@ -1,4 +1,4 @@
-# D.R.E.A.M manual (layer 1: drums and clock)
+# D.R.E.A.M manual (layer 2: chords, pad and bass)
 
 ## The intro
 At power-on the night falls on a distant planet: stars, the sun rising over a neon grid, two moons, the astronaut, then the D.R.E.A.M logo. Press any key or button to skip it.
@@ -8,13 +8,14 @@ At power-on the night falls on a distant planet: stars, the sun rising over a ne
 |---|---|
 | PLAY | Start / stop the beat (PLAY lights green while it runs) |
 | HOME | The planet (press again there: the intro) |
-| SEQ | The drum grid |
+| SEQ | The drum grid; press again for the chords |
+| ENV | The sound of the pad and the bass |
 | GLO | The test panel (flash, CPU, dropouts, voices, 1 or 2 cores); GLO again to go back |
-| PRESET | Groove: NIGHT DRIVE, CHILL HOP, DREAM POP, SLOW JAM, OUTRUN, VAPOR, SUNSET, EMPTY |
-| SELECT | The selected drum (its row in the grid) |
+| PRESET | HOME and the drum grid: the groove (NIGHT DRIVE, CHILL HOP, DREAM POP, SLOW JAM, OUTRUN, VAPOR, SUNSET, EMPTY). The chords: the progression |
+| SELECT | The drum grid: the drum. The chords: the slot. The sound: PAD or BASS |
 
 ## The planet (HOME)
-The grid rolls a line a beat and the sun pulses on every kick. The keys play the test pad over the beat.
+The grid rolls a line a beat and the sun pulses on every kick. The panel shows the chords (the one playing lit) and the bar. The keys play the pad over the beat.
 
 | Knob | On HOME |
 |---|---|
@@ -36,4 +37,31 @@ The grid rolls a line a beat and the sun pulses on every kick. The keys play the
 
 While the beat is stopped, turning a knob plays the drum so you hear the change. GATE works on any drum: try it on the toms.
 
-Patterns and drum settings aren't saved yet (that comes with songs in layer 6): they are lost at power-off.
+## The chords (SEQ, then SEQ again)
+One chord a bar, 4 or 8 of them, in a key. The pad plays them (its voicing stays close to the chord before), the bass plays their roots. The keyboard under the chords shows the notes of the chord playing.
+
+- **PRESET**: a progression: NIGHT DRIVE (Fmaj7 Em7 Am9 G6), SUNSET, DREAMY, NEON, MIDNIGHT, CITY POP, FLOAT, OUTRUN (8 chords).
+- **SELECT**: the slot to change.
+- **A key**: that note's chord in the key becomes the slot's chord (stopped: you hear it while you hold the key).
+- **EDIT** switches between two pages:
+
+| Page | K1 | K2 | K3 | K4 |
+|---|---|---|---|---|
+| 1 | ROOT | TYPE (maj7, m9, 6, sus2 ...) | VOICE (CLOSE, OPEN, WIDE) | KEY |
+| 2 | BASS pattern (8THS, OFFBEAT, OCTAVES, ROOTS, 16THS, SYNC, OFF) | PAD rhythm (HOLD, HALF, STABS, OFFBEAT, OFF) | PUMP (the pad ducks on the kick) | LENGTH (4 or 8) |
+
+## The sound (ENV)
+**SELECT** chooses PAD or BASS, **EDIT** the page (OSC, FILTER, AMP, OUT); the screen shows the sound's wave and its envelope as a ridge at sunset. The keys play the sound you are editing.
+
+| | K1 | K2 | K3 | K4 |
+|---|---|---|---|---|
+| PAD OSC | SAW | PULSE | SUB | PWM |
+| PAD FILTER | CUTOFF | RES | ENV | DRIFT |
+| PAD AMP | ATTACK | DECAY | SUSTAIN | RELEASE |
+| PAD OUT | CHORUS (OFF, I, II, I+II) | PUMP | AIR | LEVEL |
+| BASS OSC | SAW | SQUARE | SUB | GLIDE |
+| BASS FILTER | CUTOFF | RES | ENV | F.DECAY |
+| BASS AMP | ATTACK | DECAY | SUSTAIN | RELEASE |
+| BASS OUT | DRIVE | OCTAVE | - | LEVEL |
+
+Patterns, chords and sounds aren't saved yet (that comes with songs in layer 6): they are lost at power-off.

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3 (layer 2: chords, pad and bass)
+- The chord track: 4 or 8 chords, one a bar, in a key; 14 chord types; voicings led from chord to chord (CLOSE, OPEN, WIDE); eight progressions (NIGHT DRIVE, SUNSET, DREAMY, NEON, MIDNIGHT, CITY POP, FLOAT, OUTRUN). A key on the chords page sets a slot's chord.
+- The pad: Juno-style (saw, pulse with PWM and a sub from one oscillator), a shared resonant filter opened at each chord, ADSR, drift, chorus I / II / I+II, and the kick's pump. Rhythms: HOLD, HALF, STABS, OFFBEAT.
+- The bass: saw, square and a sine sub, glide, its own filter envelope, drive; patterns 8THS, OFFBEAT, OCTAVES, ROOTS, 16THS, SYNC.
+- New pages: CHORDS (SEQ twice) with the voicing on a keyboard, SOUND (ENV) with the wave and the envelope as a ridge. HOME shows the chords.
+- The test pad is gone from the keys (it still sings the intro). The pad renders a voice at a time (about half the cost).
+
 ## 0.2 (layer 1: drums and clock) - tested on an old-chip FM-1: CPU ~20-24 % with the beat, XRUN 0
 - Drums: 11 synthesised sounds in three kits (LINN, DMX, DREAM 808), with a gated-reverb snare and a shaker. Per-drum decay.
 - Clock: 16 steps, sample-accurate, tempo 60-160, swing; eight grooves to start from.
