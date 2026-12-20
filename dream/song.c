@@ -263,7 +263,11 @@ static void dream_chords(void)
 
 static void dream_drums(void)
 {
-    static const uint8_t BY_MOOD[NMOOD][4] = {{3, 8, 5, 10}, {2, 6, 11, 10}, {1, 9, 6, 2}, {4, 0, 4, 0}};   /* grooves for each mood */
+    static const uint8_t BY_MOOD[NMOOD][4] = {                     /* grooves for each mood */
+        {G_SLOW_JAM, G_MIDNIGHT, G_VAPOR, G_TAPE_LOOP},                /* NIGHT */
+        {G_DREAM_POP, G_SUNSET, G_STARFALL, G_TAPE_LOOP},              /* DREAM */
+        {G_CHILL_HOP, G_CITY_LIGHTS, G_SUNSET, G_DREAM_POP},           /* SUNNY */
+        {G_OUTRUN, G_NIGHT_DRIVE, G_OUTRUN, G_MIDNIGHT}};              /* DRIVE */
     int g = BY_MOOD[dr.mood][dr_rand(4)];
     groove_load(g);
     for (int k = 0; k < NSTEP; k++) {                          /* BUSY: ghost hats and shaker, a few kicks */

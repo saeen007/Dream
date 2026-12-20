@@ -22,6 +22,8 @@ static volatile uint8_t clk_start, clk_stop;   /* the main loop asks, the render
 
 /* the grooves: per sound 16 characters, '.' rest, 'x' a hit, 'X' an accent; a missing row is silent */
 #define NGROOVE 12
+enum { G_NIGHT_DRIVE, G_CHILL_HOP, G_DREAM_POP, G_SLOW_JAM, G_OUTRUN, G_VAPOR, G_SUNSET, G_MIDNIGHT, G_CITY_LIGHTS,
+       G_TAPE_LOOP, G_STARFALL, G_EMPTY };   /* (GROOVE's order: DREAM picks them by name) */
 static const struct { const char *name; const char *row[NDRUM]; } GROOVE[NGROOVE] = {
     {"NIGHT DRIVE", {"x...x...x...x...", "....X.......X...", 0, "x.x.x.x.x.x.x.x.", "..............x.",
                      ".x.x.x.x.x.x.x.x", 0, 0, 0, 0, "x..............."}},
@@ -45,6 +47,8 @@ static const struct { const char *name; const char *row[NDRUM]; } GROOVE[NGROOVE
                      "x..............."}},
     {"EMPTY",       {0}},
 };
+
+_Static_assert(G_EMPTY == NGROOVE - 1, "the groove names follow GROOVE");
 
 static void groove_load(int g)
 {

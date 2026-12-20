@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.1
+- Fixed: DREAM could roll an empty drum pattern (about one roll in four in the DREAM mood), and NIGHT picked the wrong grooves; 1.0's new grooves had shifted the list DREAM picks from. The grooves now go by name, and a test rolls each mood 100 times.
+
 ## 1.0 - tested on FM-1 units with both flash chips, from stock V15 and from another firmware
 - More to start from: 4 new grooves (MIDNIGHT, CITY LIGHTS, TAPE LOOP, STARFALL) and 4 new progressions (MOONLIGHT, HEARTBEAT with the borrowed iv, NIGHTCALL, AFTERGLOW); DREAM uses them, and rolls two new progression shapes (I IV iv I, ii V I vi).
 - Play it in your browser: https://saeen007.github.io/Dream/play/ (fm1-base's emulator, in D.R.E.A.M's colours).

@@ -6,7 +6,7 @@
 #include "fastmath.h"
 #include "logo.h"
 #include "titles.h"
-#define DREAM_VERSION "1.0"
+#define DREAM_VERSION "1.0.1"
 
 /* ================================================================ settings === */
 #define SET_MAGIC 0x44524D31u            /* "DRM1" */
@@ -1523,6 +1523,16 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "live")) *got = perf.live;
     else if (!strcmp(what, "chordnow")) *got = chord_now;
     else if (!strcmp(what, "tape")) *got = ts.on;
+    else if (!strcmp(what, "rollempty")) {   /* DREAM's drums, rolled 100 times in each mood: how often EMPTY came up */
+        uint8_t mood = dr.mood, kit = drm.kit, sw = tempo.swing, g0 = tempo.groove;
+        uint16_t on[NDRUM], acc[NDRUM];
+        int c = 0;
+        for (int i = 0; i < NDRUM; i++) { on[i] = pat.on[i]; acc[i] = pat.acc[i]; }
+        for (int m = 0; m < NMOOD; m++) for (int r = 0; r < 100; r++) { dr.mood = (uint8_t)m; dream_drums(); c += tempo.groove == G_EMPTY; }
+        for (int i = 0; i < NDRUM; i++) { pat.on[i] = on[i]; pat.acc[i] = acc[i]; }
+        dr.mood = mood; drm.kit = kit; tempo.swing = sw; tempo.groove = g0;
+        *got = c;
+    }
     else if (!strcmp(what, "lnote")) *got = lv.note >= 0 && lv.stage < 2 ? lv.note : -1;
     else if (!strcmp(what, "lauto")) *got = lv.auto_on;
     else if (!strcmp(what, "lpatch")) *got = lead_patch;
