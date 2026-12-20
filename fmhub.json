@@ -8,5 +8,6 @@
   "cheat": "https://saeen007.github.io/Dream/cheatsheet.html",
   "image": "dream/docs/img/intro.png",
   "color": "#FF2E97",
-  "sounds": "none – all synthesised"
+  "sounds": "none – all synthesised",
+  "verify": "hub-2c15654a"
 }
