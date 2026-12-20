@@ -299,7 +299,7 @@ static void disc(float cx, float cy, float rad, int32_t r, int32_t g, int32_t b,
     for (y = y0; y < y1; y++)
         for (x = x0; x < x1; x++) {
             float dx = (float)x + 0.5f - cx, dy = (float)y + 0.5f - cy;
-            float e = rad - __builtin_sqrtf(dx * dx + dy * dy) + 0.5f;
+            float e = rad - fm_sqrtf(dx * dx + dy * dy) + 0.5f;
             if (e > 0.0f)
                 blend(x, y, r, g, b, e >= 1.0f ? a : (int32_t)((float)a * e));
         }
@@ -364,8 +364,8 @@ static void draw_moons(uint32_t t, float show)
     /* the big moon: violet, lit from the upper left, a cyan rim */
     for (y = (int32_t)(cy - rad - 2.0f); y <= (int32_t)(cy + rad + 2.0f); y++)
         for (x = (int32_t)(cx - rad - 2.0f); x <= (int32_t)(cx + rad + 2.0f); x++) {
-            float dx = (float)x + 0.5f - cx, dy = (float)y + 0.5f - cy, d = __builtin_sqrtf(dx * dx + dy * dy);
-            float hx = dx + 6.0f, hy = dy + 6.0f, h = fm_clampf(1.0f - __builtin_sqrtf(hx * hx + hy * hy) / 30.0f, 0.0f, 1.0f);
+            float dx = (float)x + 0.5f - cx, dy = (float)y + 0.5f - cy, d = fm_sqrtf(dx * dx + dy * dy);
+            float hx = dx + 6.0f, hy = dy + 6.0f, h = fm_clampf(1.0f - fm_sqrtf(hx * hx + hy * hy) / 30.0f, 0.0f, 1.0f);
             float e = rad - d + 0.5f;
             if (e > 0.0f)
                 blend(x, y, 11 + (int32_t)(64.0f * h), 16 + (int32_t)(6.0f * h), 51 + (int32_t)(61.0f * h),
@@ -389,7 +389,7 @@ static void draw_moons(uint32_t t, float show)
         float sx = 40.0f - slide * 0.6f, sy = 74.0f - 0.5f * drift;
         for (y = (int32_t)sy - 7; y <= (int32_t)sy + 7; y++)
             for (x = (int32_t)sx - 7; x <= (int32_t)sx + 7; x++) {
-                float dx = (float)x + 0.5f - sx, dy = (float)y + 0.5f - sy, d = __builtin_sqrtf(dx * dx + dy * dy);
+                float dx = (float)x + 0.5f - sx, dy = (float)y + 0.5f - sy, d = fm_sqrtf(dx * dx + dy * dy);
                 float e = 5.5f - d + 0.5f, u = fm_clampf((dx + dy + 8.0f) / 16.0f, 0.0f, 1.0f);
                 if (e > 0.0f)
                     blend(x, y, 255, 229 - (int32_t)(91.0f * u), 59 - (int32_t)(28.0f * u), (int32_t)((float)a * fm_clampf(e, 0.0f, 1.0f)));
@@ -420,7 +420,7 @@ static void draw_sun(uint32_t t, float rise, float pulse)
             gap = m < fm_clampf(0.8f + rel / 8.0f, 0.8f, 4.5f);
         }
         for (x = (int32_t)(cx - rad - 14.0f); x <= (int32_t)(cx + rad + 14.0f); x++) {
-            float dx = (float)x + 0.5f - cx, d = __builtin_sqrtf(dx * dx + dy * dy), e = rad - d + 0.5f;
+            float dx = (float)x + 0.5f - cx, d = fm_sqrtf(dx * dx + dy * dy), e = rad - d + 0.5f;
             if (e > 0.0f && !gap)
                 blend(x, y, r, g, b, e >= 1.0f ? 256 : (int32_t)(256.0f * e));
             else if (d >= rad && d < rad + 14.0f) {
