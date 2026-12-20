@@ -1,4 +1,4 @@
-# D.R.E.A.M manual (layer 2: chords, pad and bass)
+# D.R.E.A.M manual (layer 3: the FX bus)
 
 ## The intro
 At power-on the night falls on a distant planet: stars, the sun rising over a neon grid, two moons, the astronaut, then the D.R.E.A.M logo. Press any key or button to skip it.
@@ -10,6 +10,7 @@ At power-on the night falls on a distant planet: stars, the sun rising over a ne
 | HOME | The planet (press again there: the intro) |
 | SEQ | The drum grid; press again for the chords |
 | ENV | The sound of the pad and the bass |
+| FX | The FX bus: delay, reverb, tape, sends, NIGHT |
 | GLO | The test panel (flash, CPU, dropouts, voices, 1 or 2 cores); GLO again to go back |
 | PRESET | HOME and the drum grid: the groove (NIGHT DRIVE, CHILL HOP, DREAM POP, SLOW JAM, OUTRUN, VAPOR, SUNSET, EMPTY). The chords: the progression |
 | SELECT | The drum grid: the drum. The chords: the slot. The sound: PAD or BASS |
@@ -64,4 +65,17 @@ One chord a bar, 4 or 8 of them, in a key. The pad plays them (its voicing stays
 | BASS AMP | ATTACK | DECAY | SUSTAIN | RELEASE |
 | BASS OUT | DRIVE | OCTAVE | - | LEVEL |
 
-Patterns, chords and sounds aren't saved yet (that comes with songs in layer 6): they are lost at power-off.
+## The FX (FX)
+Every part sends to one tape delay and one reverb; the whole mix then goes through a tape stage. The screen is a vectorscope: the mix's left against its right (wide sounds spread out, mono ones stand up straight). **EDIT** steps through five pages:
+
+| Page | K1 | K2 | K3 | K4 |
+|---|---|---|---|---|
+| DELAY | TIME (1/16, 1/8, 1/8 dotted, 1/4, 1/4 dotted, 1/2, synced to the tempo) | FEEDBK | TONE (dark .. bright repeats) | MIX |
+| REVERB | SIZE | DAMP | PRE (pre-delay) | MIX |
+| TAPE | DRIVE | WOW (wow and flutter) | HISS | AGE (rolls the top off) |
+| SENDS | PAD D (pad to delay) | PAD R (pad to reverb) | DRM D | DRM R |
+| SENDS 2 | BAS D | BAS R | NIGHT (opens delay and reverb together, darkens the tape) | D>REV (the echoes into the reverb) |
+
+Each drum sends its own share (the snare and the clap the most, the kick hardly). When the tempo changes, the delay glides to its new time, like tape.
+
+Patterns, chords, sounds and FX aren't saved yet (that comes with songs in layer 6): they are lost at power-off.

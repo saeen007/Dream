@@ -30,13 +30,14 @@ static void settings_load(void)
 #include "seq.c"
 #include "harmony.c"
 #include "synth.c"
+#include "fx.c"
 #include "scene.c"
 
 /* =================================================================== sound === */
 /* Two cores: the first works out where this block's steps fall, hands the drums to the second core (which plays the
  * steps on their samples), renders the pad meanwhile, then waits and mixes. With one core it does both itself. */
 static float gain_now;
-static float dbl[APP_BLOCK], dbr[APP_BLOCK];     /* the drums' own buffers: only the drum job writes them */
+static float dbl[APP_BLOCK], dbr[APP_BLOCK], dbs[APP_BLOCK];   /* the drums' own buffers: only the drum job writes them */
 static volatile uint32_t drum_job_n;
 static uint8_t two_cores;
 
@@ -45,20 +46,23 @@ static void drum_job(uint32_t arg)
     uint32_t n = drum_job_n, i = 0;
     (void)arg;
     for (uint32_t k = 0; k < n; k++)
-        dbl[k] = dbr[k] = 0.0f;
+        dbl[k] = dbr[k] = dbs[k] = 0.0f;
     for (int s = 0; s < NDRUM; s++)                  /* the keys' hits, at the block's start */
         if (drum_req[s]) { drum_req[s] = 0; drum_hit(s, 1.0f); }
     for (uint32_t e = 0; e <= ev_n; e++) {           /* up to each step, then its hits */
         uint32_t at = e < ev_n ? ev_at[e] : n;
-        if (at > i) { drum_render(dbl + i, dbr + i, at - i); i = at; }
+        if (at > i) { drum_render(dbl + i, dbr + i, dbs + i, at - i); i = at; }
         if (e < ev_n) step_play(ev_step[e]);
     }
 }
 
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
-    static float bl[APP_BLOCK], br[APP_BLOCK];
+    static float pl[APP_BLOCK], pr[APP_BLOCK], bb[APP_BLOCK], dl[APP_BLOCK], dr[APP_BLOCK], sl[APP_BLOCK], sr[APP_BLOCK], rv[APP_BLOCK];
     float gain = (float)master_q12 / 4096.0f * 8000000.0f;
+    const float pad_d = (float)fxp[FX_PAD_D] / 100.0f, pad_r = (float)fxp[FX_PAD_R] / 100.0f;
+    const float drm_d = (float)fxp[FX_DRM_D] / 100.0f, drm_r = (float)fxp[FX_DRM_R] / 100.0f;
+    const float bas_d = (float)fxp[FX_BAS_D] / 100.0f, bas_r = (float)fxp[FX_BAS_R] / 100.0f;
     int on2;
     if (n > APP_BLOCK)
         n = APP_BLOCK;
@@ -67,15 +71,23 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     plat_cpu2_sync();
     on2 = two_cores && plat_cpu2_on() && plat_cpu2_run(drum_job, 0);
     for (uint32_t k = 0; k < n; k++)
-        bl[k] = br[k] = 0.0f;
-    pad_render(bl, br, n);                           /* the intro's chime and bell (pad.c) */
-    synths_block(bl, br, n);                         /* the pad and the bass, the chord track */
+        pl[k] = pr[k] = bb[k] = 0.0f;
+    pad_render(pl, pr, n);                           /* the intro's chime and bell (pad.c) */
+    synths_block(pl, pr, bb, n);                     /* the pad and the bass, the chord track */
     if (!on2 || plat_cpu2_wait() != 0)
         drum_job(0);                                 /* one core, or the second dropped it: here */
+    for (uint32_t k = 0; k < n; k++) {               /* the mix, and what each part sends to the FX */
+        dl[k] = pl[k] + bb[k] + dbl[k];
+        dr[k] = pr[k] + bb[k] + dbr[k];
+        sl[k] = pl[k] * pad_d + bb[k] * bas_d + dbs[k] * drm_d;
+        sr[k] = pr[k] * pad_d + bb[k] * bas_d + dbs[k] * drm_d;
+        rv[k] = 0.5f * (pl[k] + pr[k]) * pad_r + bb[k] * bas_r + dbs[k] * drm_r;
+    }
+    fx_process(dl, dr, sl, sr, rv, n);
     for (uint32_t k = 0; k < n; k++) {
         gain_now += (gain - gain_now) * 0.004f;
-        lr[2 * k] = (int32_t)(soft((bl[k] + dbl[k]) * 1.15f) * gain_now);
-        lr[2 * k + 1] = (int32_t)(soft((br[k] + dbr[k]) * 1.15f) * gain_now);
+        lr[2 * k] = (int32_t)(soft(dl[k] * 1.1f) * gain_now);
+        lr[2 * k + 1] = (int32_t)(soft(dr[k] * 1.1f) * gain_now);
     }
 }
 
@@ -90,6 +102,7 @@ void app_panic(void)
 void app_init(void)
 {
     pad_init();
+    fx_init();
     drum_defaults();
     harmony_defaults();
     for (int i = 0; i < NPV; i++)
@@ -171,11 +184,11 @@ static void mini_knob(int32_t cx, int32_t cy, int32_t r, int32_t v, uint16_t c)
 }
 
 /* ================================================================ the UI === */
-enum { ST_INTRO, ST_HOME, ST_SEQ, ST_CHORDS, ST_SOUND };
+enum { ST_INTRO, ST_HOME, ST_SEQ, ST_CHORDS, ST_SOUND, ST_FX };
 static struct {
     uint8_t stage, diag, lane, page;              /* page: the grid's knob page (0 TUNE..LEVEL, 1 SNAP..PAN) */
     uint32_t audition_at;
-    uint8_t slot, cpage, spage, eng, last_grid;   /* the chord slot, the chords' and sound's pages, PAD 0 / BASS 1 */
+    uint8_t slot, cpage, spage, eng, last_grid, fpage;   /* the chord slot, the chords' and sound's pages, PAD 0 / BASS 1 */
     uint32_t t0, last_draw, keys, btn;
     uint8_t chime_off, bell1, bell2;
     char msg[2][24];
@@ -630,6 +643,56 @@ static void draw_sound(void)
     cv_oy = 0;
 }
 
+/* ---------------------------------------------------------------- the FX */
+static void fx_knobs(const char **nm, int32_t *pos, char val[4][12])
+{
+    for (int k = 0; k < 4; k++) {
+        int pi = ui.fpage * 4 + k;
+        nm[k] = FX_NAME[pi];
+        val[k][0] = 0;
+        if (pi == FX_DTIME) { cat(val[k], DTIME_NAME[fxp[pi] % NDTIME]); pos[k] = fxp[pi] * 100 / (NDTIME - 1); }
+        else { catn(val[k], fxp[pi]); pos[k] = fxp[pi]; }
+    }
+}
+
+static void draw_fx(void)
+{
+    char t[48], val[4][12];
+    const char *nm[4];
+    int32_t pos[4];
+    fx_knobs(nm, pos, val);
+    t[0] = 0; cat(t, FX_PAGE[ui.fpage]); cat(t, "  .  NIGHT "); catn(t, fxp[FX_NIGHT]);
+    for (S0 = 0; S0 < 240; S0 += SH) {
+        cv_begin(SW, SH, C_BLACK);
+        cv_oy = -S0; cv_y0 = 0; cv_y1 = SH;
+        header("FX", C_CYAN, t);
+        {   /* the vectorscope: the master's left against its right, turned 45 degrees, in a neon ring */
+            float cx = 120.0f, cy = 116.0f, rad = 74.0f;
+            for (float a = 0.0f; a < 6.2831853f; a += 0.02f) {
+                glow((int32_t)(cx + rad * fm_cosf(a)), (int32_t)(cy + rad * fm_sinf(a)), 75, 22, 112, 256);
+                glow((int32_t)(cx + rad * 0.5f * fm_cosf(a)), (int32_t)(cy + rad * 0.5f * fm_sinf(a)), 42, 14, 74, 256);
+            }
+            wu_line(cx - rad, cy, cx + rad, cy, 46, 35, 80, 256);
+            wu_line(cx, cy - rad, cx, cy + rad, 46, 35, 80, 256);
+            for (uint32_t i = 1; i < 96u; i++) {
+                uint32_t a0 = (scope_m + i - 1u) % 96u, a1 = (scope_m + i) % 96u;
+                float g = 260.0f;
+                float x0 = cx + fm_clampf((scope_lr[1][a0] - scope_lr[0][a0]) * g, -rad, rad);
+                float y0 = cy - fm_clampf((scope_lr[0][a0] + scope_lr[1][a0]) * g, -rad, rad);
+                float x1 = cx + fm_clampf((scope_lr[1][a1] - scope_lr[0][a1]) * g, -rad, rad);
+                float y1 = cy - fm_clampf((scope_lr[0][a1] + scope_lr[1][a1]) * g, -rad, rad);
+                int32_t k = (int32_t)(i * 256u / 96u);
+                wu_line(x0, y0, x1, y1, 0, 240, 255, k);
+                wu_line(x0 + 1.0f, y0, x1 + 1.0f, y1, 228, 0, 255, k / 3);
+            }
+        }
+        footer(nm, pos, val, C_CYAN, ui.fpage, 5);
+        cv_blit(0, (uint32_t)S0);
+    }
+    S0 = 0;
+    cv_oy = 0;
+}
+
 /* ============================================================ input, frame === */
 static const uint8_t WHITE[16] = PLAT_WHITE_KEYS, BLACK[11] = PLAT_BLACK_KEYS;
 
@@ -664,6 +727,17 @@ static void knob(int e, int32_t d)
             else if (e == EN_K2) { arr.rpat = (uint8_t)clamp((int32_t)arr.rpat + st, 0, NRPAT - 1); app_say("PAD", RPAT[arr.rpat].name); }
             else if (e == EN_K3) { pd[PD_PUMP] = (uint8_t)clamp((int32_t)pd[PD_PUMP] + d * 2, 0, 100); catn(v, pd[PD_PUMP]); app_say("PUMP", v); }
             else { hx.len = hx.len == 4 ? 8 : 4; if (ui.slot >= hx.len) ui.slot = 0; catn(v, hx.len); cat(v, " CHORDS"); app_say("LENGTH", v); }
+        }
+        return;
+    }
+    if (ui.stage == ST_FX) {                                      /* the FX bus */
+        if (e < EN_K1 || e > EN_K4) return;
+        {
+            int pi = ui.fpage * 4 + (e - EN_K1);
+            if (pi == FX_DTIME) { fxp[pi] = (uint8_t)clamp((int32_t)fxp[pi] + st, 0, NDTIME - 1); app_say("DELAY", DTIME_NAME[fxp[pi]]); return; }
+            fxp[pi] = (uint8_t)clamp((int32_t)fxp[pi] + d * 2, 0, 100);
+            catn(v, fxp[pi]);
+            app_say(FX_NAME[pi], v);
         }
         return;
     }
@@ -727,6 +801,8 @@ static void input(void)
             ui.stage = ui.stage == ST_SEQ ? ST_CHORDS : ui.stage == ST_CHORDS ? ST_SEQ : (ui.last_grid ? ui.last_grid : ST_SEQ);
         if (ui.stage == ST_SEQ || ui.stage == ST_CHORDS) ui.last_grid = ui.stage;
         if (bdown >> B_ENV & 1u) ui.stage = ST_SOUND;
+        if (bdown >> B_FX & 1u) ui.stage = ST_FX;
+        if ((bdown >> B_EDIT & 1u) && ui.stage == ST_FX) { ui.fpage = (uint8_t)((ui.fpage + 1u) % 5u); app_say("PAGE", FX_PAGE[ui.fpage]); }
         if ((bdown >> B_EDIT & 1u) && ui.stage == ST_CHORDS) { ui.cpage ^= 1u; app_say("EDIT", ui.cpage ? "BASS PAD PUMP LENGTH" : "ROOT TYPE VOICE KEY"); }
         if ((bdown >> B_EDIT & 1u) && ui.stage == ST_SOUND) { ui.spage = (uint8_t)((ui.spage + 1u) % 4u); app_say("PAGE", PAGE_NAME[ui.spage]); }
         if ((bdown >> B_EDIT & 1u) && ui.stage == ST_SEQ) { ui.page ^= 1u; app_say("EDIT", ui.page ? "SNAP DRIVE GATE PAN" : "TUNE DECAY TONE LEVEL"); }
@@ -778,7 +854,7 @@ static void input(void)
     }
     ui.keys = keys;
     ui.btn = btn;
-    leds = btn | (clk.run ? LED_PLAY_GREEN : 0u) | (ui.stage == ST_SEQ || ui.stage == ST_CHORDS ? 1u << B_SEQ : 0u) | (ui.stage == ST_SOUND ? 1u << B_ENV : 0u) | (ui.diag ? 1u << B_GLO : 0u) | (ui.stage == ST_SEQ && ui.page ? 1u << B_EDIT : 0u);
+    leds = btn | (clk.run ? LED_PLAY_GREEN : 0u) | (ui.stage == ST_SEQ || ui.stage == ST_CHORDS ? 1u << B_SEQ : 0u) | (ui.stage == ST_SOUND ? 1u << B_ENV : 0u) | (ui.stage == ST_FX ? 1u << B_FX : 0u) | (ui.diag ? 1u << B_GLO : 0u) | (ui.stage == ST_SEQ && ui.page ? 1u << B_EDIT : 0u);
     plat_glow(1);
     plat_leds(leds, keys | lit);
 }
@@ -821,6 +897,7 @@ void app_frame(void)
         if (ui.stage == ST_SEQ) draw_seq(now);
         else if (ui.stage == ST_CHORDS) draw_chords();
         else if (ui.stage == ST_SOUND) draw_sound();
+        else if (ui.stage == ST_FX) draw_fx();
         else draw_scene(ui.stage == ST_INTRO ? t : 100000u, now, ui.stage == ST_HOME);
     }
 }
@@ -848,6 +925,8 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "bass")) *got = bv.note;
     else if (!strcmp(what, "prog")) *got = hx.prog;
     else if (!strcmp(what, "slot_root")) *got = hx.ch[ui.slot].root;
+    else if (!strcmp(what, "fpage")) *got = ui.fpage;
+    else if (!strncmp(what, "fx", 2) && what[2] >= '0' && what[2] <= '9') *got = fxp[atoi(what + 2) % NFX];   /* fxN */
     else if (!strcmp(what, "cores")) *got = two_cores && plat_cpu2_on() ? 2 : 1;
     else return 0;
     return 1;

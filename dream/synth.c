@@ -237,7 +237,7 @@ static void bass_on(int note)
 static void bass_off(void) { if (bv.note >= 0) bv.stage = 3; }
 
 static float bs_g = 0.05f;
-static void bass_engine(float *ol, float *or_, uint32_t n)
+static void bass_engine(float *o, uint32_t n)
 {
     const float saw = (float)bs[BS_SAW] / 100.0f, sqr = (float)bs[BS_SQR] / 100.0f, sub = (float)bs[BS_SUB] / 100.0f;
     const float base = knob_s(bs[BS_CUT], 50.0f, 6000.0f), env_oct = (float)bs[BS_ENV] / 100.0f * 5.0f;
@@ -272,8 +272,7 @@ static void bass_engine(float *ol, float *or_, uint32_t n)
         x = svf(x * 0.5f, bs_g, 2.0f - res, &bv.s1, &bv.s2, 0);
         x += sub * sin01(bv.sub_ph) * 0.6f;             /* the sub: a sine an octave down */
         x = soft(x * drive) * dnorm * bv.env * lvl;
-        ol[i] += x;
-        or_[i] += x;
+        o[i] += x;
         if ((i & 15u) == 0u && scope_bi < 120u) scope_bass[scope_bi++] = x / (lvl + 1e-6f);
         if (bv.fenv > 1e-6f) bv.fenv -= bv.fenv * fdec; else bv.fenv = 0.0f;
     }
@@ -316,7 +315,7 @@ static void harmony_step(uint32_t abs_step)
     }
 }
 
-static void synths_block(float *bl, float *br, uint32_t n)
+static void synths_block(float *bl, float *br, float *bb, uint32_t n)   /* the pad into bl, br; the bass into bb */
 {
     uint32_t i = 0;
     while (nq_r != nq_w) {                             /* the keys */
@@ -351,7 +350,7 @@ static void synths_block(float *bl, float *br, uint32_t n)
         uint32_t at = e < ev_n ? ev_at[e] : n;
         if (at > i) {
             pad_engine(bl + i, br + i, at - i);
-            bass_engine(bl + i, br + i, at - i);
+            bass_engine(bb + i, at - i);
             if (pad_gate_left > 0 && (pad_gate_left -= (int32_t)(at - i)) <= 0) { pad_gate_left = 0; pv_release_owner(1); }
             i = at;
         }

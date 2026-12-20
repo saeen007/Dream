@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
- * D.R.E.A.M: the test pad (layer 0's sound): 8 voices of three detuned saws, a shared low-pass, an FM bell, a dark ping-pong delay. Included by app.c (the unity build). */
+ * D.R.E.A.M: the intro's chime: 8 voices of three detuned saws, a shared low-pass, an FM bell (its echo: the FX bus). Included by app.c (the unity build). */
 /* ==================================================================== sound === */
 /* A small pad: 8 voices of three detuned saws, one shared two-pole low-pass per side, an FM bell, and a dark
  * ping-pong delay. Enough for the boot swell and the keys' test pad; the real engines come in layers 1-4. */
@@ -20,10 +20,6 @@ static struct {
     volatile uint8_t go;
     volatile float note_inc;
 } bell;
-#define DLY_N 16538                      /* 375 ms */
-static int16_t dly_l[DLY_N] PLAT_POOL, dly_r[DLY_N] PLAT_POOL;
-static uint32_t dly_w;
-static float dly_lp[2];
 
 static float note_inc(int32_t note) { return 440.0f * fm_exp2f((float)(note - 69) / 12.0f) / SR; }
 static float tau(float s) { return 1.0f - fm_expf(-1.0f / (s * SR)); }   /* a one-pole step for time constant s */
@@ -89,7 +85,7 @@ static void pad_render(float *ol, float *or_, uint32_t n)
         bell.pc = bell.pm = 0.0f;
     }
     for (i = 0; i < n; i++) {
-        float l = 0.0f, r = 0.0f, b, wl, wr, dl, dr;
+        float l = 0.0f, r = 0.0f, b;
         cut_g += (g_to - cut_g) * 0.0005f;
         for (k = 0; k < NV; k++) {
             voice_t *v = &vo[k];
@@ -134,20 +130,8 @@ static void pad_render(float *ol, float *or_, uint32_t n)
         }
         l += b;
         r += b;
-        dl = (float)dly_l[dly_w] * (1.0f / 32767.0f);           /* the ping-pong delay, darkened each pass */
-        dr = (float)dly_r[dly_w] * (1.0f / 32767.0f);
-        dly_lp[0] += (dl - dly_lp[0]) * 0.35f;
-        dly_lp[1] += (dr - dly_lp[1]) * 0.35f;
-        if (fm_fabsf(dly_lp[0]) < 1e-15f) dly_lp[0] = 0.0f;
-        if (fm_fabsf(dly_lp[1]) < 1e-15f) dly_lp[1] = 0.0f;
-        wl = fm_clampf(0.5f * (l + r) * 0.55f + dly_lp[1] * 0.5f, -0.99f, 0.99f);
-        wr = fm_clampf(dly_lp[0] * 0.5f, -0.99f, 0.99f);
-        dly_l[dly_w] = (int16_t)(wl * 32767.0f);
-        dly_r[dly_w] = (int16_t)(wr * 32767.0f);
-        if (++dly_w >= DLY_N)
-            dly_w = 0;
-        ol[i] += l + dl * 0.45f;
-        or_[i] += r + dr * 0.45f;
+        ol[i] += l;                                             /* (the echo: the FX bus) */
+        or_[i] += r;
     }
 }
 
@@ -164,6 +148,4 @@ static void pad_init(void)
 {
     for (int i = 0; i < NV; i++)
         vo[i].note = -1;
-    for (int i = 0; i < DLY_N; i++)
-        dly_l[i] = dly_r[i] = 0;
 }

@@ -68,6 +68,7 @@ static const drum_p DP[NKIT][NDRUM] = {
     },
 };
 #undef _
+static const float DRUM_FXW[NDRUM] = {0.12f, 1.0f, 1.0f, 0.35f, 0.5f, 0.4f, 0.8f, 0.8f, 0.6f, 0.5f, 0.7f};   /* each drum's share of the FX sends */
 static const float DRUM_PAN[NDRUM] = {0, 0, -.12f, .30f, .30f, -.38f, -.30f, .30f, -.15f, .22f, -.10f};
 
 static struct {
@@ -171,18 +172,19 @@ static inline float svf(float x, float g, float k, float *s1, float *s2, int mod
     return mode == 0 ? v2 : mode == 1 ? x - k * v1 - v2 : v1;
 }
 
-/* the drums added into l[] and r[] (n samples) */
-static void drum_render(float *ol, float *or_, uint32_t n)
+/* the drums added into l[] and r[], and their FX send into s[] (n samples) */
+static void drum_render(float *ol, float *or_, float *os, uint32_t n)
 {
     const float lv = (float)drm.level / 80.0f, g_close = dec_k(0.018f);
     for (int s = 0; s < NDRUM; s++) {
         drum_v *d = &dv[s];
         const drum_p *p = &DP[drm.kit][s];
-        float gl, gr_;
+        float gl, gr_, gs;
         if (!d->on)
             continue;
         gl = d->gl * lv;
         gr_ = d->gr_ * lv;
+        gs = (gl + gr_) * 0.5f * DRUM_FXW[s];
         for (uint32_t i = 0; i < n; i++) {
             float x = 0.0f;
             if (d->a1 > 0.0f) {                                 /* the body: a sine with a pitch drop (the snare: two) */
@@ -237,6 +239,7 @@ static void drum_render(float *ol, float *or_, uint32_t n)
                 x = soft(x * (1.0f + d->dr * 3.0f)) * (0.8f / (1.0f + d->dr * 0.5f));
             ol[i] += x * gl;
             or_[i] += x * gr_;
+            os[i] += x * gs;
             d->tc++;
         }
         if (d->e1 < 1e-5f) d->e1 = 0.0f;                           /* the envelopes done: zero, not denormal */
