@@ -51,6 +51,8 @@ Motion: grid scrolls at tempo, sun pulses with the kick, stars twinkle, moons dr
 5. Keys and arp, factory sounds, browser emulator page.
 
 ## Open items
+- LEAD next steps: a scale lock on the keyboard (every key in the key), LEAD REC (what you play becomes the scene's hook), the lead on PERFORM's keys (a toggle).
+- KEYS as a part again: chord stabs in a rhythm (with the chord rhythm editing, parked).
 - Firmware identity (`FM-1_...`), unique and different from AFTAB's `FM-1_77`.
 - CPU budget per voice, measured on the device.
 

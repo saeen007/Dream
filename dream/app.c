@@ -6,7 +6,7 @@
 #include "fastmath.h"
 #include "logo.h"
 #include "titles.h"
-#define DREAM_VERSION "0.8-DEV"
+#define DREAM_VERSION "0.9-DEV"
 
 /* ================================================================ settings === */
 #define SET_MAGIC 0x44524D31u            /* "DRM1" */
@@ -37,6 +37,7 @@ static void settings_load(void)
 #include "harmony.c"
 #include "synth.c"
 #include "keys.c"
+#include "lead.c"
 #include "fx.c"
 #include "song.c"
 #include "perform.c"
@@ -70,7 +71,7 @@ static void drum_job(uint32_t arg)
         kbl[k] = kbr[k] = 0.0f;
     while (kq_r != kq_w) {
         uint8_t r = kq_r;
-        if (kq[r].on) { if (!(mutes & M_KEY)) key_on(kq[r].note, 0.9f, -1); } else key_off(kq[r].note);
+        if (kq[r].on) { key_on(kq[r].note, 0.9f, -1); } else key_off(kq[r].note);
         kq_r = (uint8_t)((r + 1u) % NKQ);
     }
     i = 0;
@@ -84,12 +85,13 @@ static void drum_job(uint32_t arg)
 
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
-    static float pl[APP_BLOCK], pr[APP_BLOCK], bb[APP_BLOCK], dl[APP_BLOCK], dr[APP_BLOCK], sl[APP_BLOCK], sr[APP_BLOCK], rv[APP_BLOCK];
+    static float pl[APP_BLOCK], pr[APP_BLOCK], bb[APP_BLOCK], ll[APP_BLOCK], lr2[APP_BLOCK], dl[APP_BLOCK], dr[APP_BLOCK], sl[APP_BLOCK], sr[APP_BLOCK], rv[APP_BLOCK];
     float gain = (float)master_q12 / 4096.0f * 8000000.0f;
     const float pad_d = (float)fxp[FX_PAD_D] / 100.0f, pad_r = (float)fxp[FX_PAD_R] / 100.0f;
     const float drm_d = (float)fxp[FX_DRM_D] / 100.0f, drm_r = (float)fxp[FX_DRM_R] / 100.0f;
     const float bas_d = (float)fxp[FX_BAS_D] / 100.0f, bas_r = (float)fxp[FX_BAS_R] / 100.0f;
     const float key_d = (float)fxp[FX_KEY_D] / 100.0f, key_r = (float)fxp[FX_KEY_R] / 100.0f;
+    const float led_d = (float)fxp[FX_LED_D] / 100.0f, led_r = (float)fxp[FX_LED_R] / 100.0f;
     int on2;
     if (n > APP_BLOCK)
         n = APP_BLOCK;
@@ -99,9 +101,10 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     plat_cpu2_sync();
     on2 = two_cores && plat_cpu2_on() && plat_cpu2_run(drum_job, 0);
     for (uint32_t k = 0; k < n; k++)
-        pl[k] = pr[k] = bb[k] = 0.0f;
+        pl[k] = pr[k] = bb[k] = ll[k] = lr2[k] = 0.0f;
     pad_render(pl, pr, n);                           /* the intro's chime and bell (pad.c) */
     synths_block(pl, pr, bb, n);                     /* the pad and the bass, the chord track */
+    lead_block(ll, lr2, n);                          /* the lead: the keyboard and the hook */
     if (!on2 || plat_cpu2_wait() != 0)
         drum_job(0);                                 /* one core, or the second dropped it: here */
     {   /* PUMP: the kicks of this block duck the pad, the bass and the keys */
@@ -112,11 +115,11 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         perf_duck(pl, pr, bb, kbl, kbr, kicks, nk, n);
     }
     for (uint32_t k = 0; k < n; k++) {               /* the mix, and what each part sends to the FX */
-        dl[k] = pl[k] + bb[k] + dbl[k] + kbl[k];
-        dr[k] = pr[k] + bb[k] + dbr[k] + kbr[k];
-        sl[k] = pl[k] * pad_d + bb[k] * bas_d + dbs[k] * drm_d + kbl[k] * key_d;
-        sr[k] = pr[k] * pad_d + bb[k] * bas_d + dbs[k] * drm_d + kbr[k] * key_d;
-        rv[k] = 0.5f * (pl[k] + pr[k]) * pad_r + bb[k] * bas_r + dbs[k] * drm_r + 0.5f * (kbl[k] + kbr[k]) * key_r;
+        dl[k] = pl[k] + bb[k] + dbl[k] + kbl[k] + ll[k];
+        dr[k] = pr[k] + bb[k] + dbr[k] + kbr[k] + lr2[k];
+        sl[k] = pl[k] * pad_d + bb[k] * bas_d + dbs[k] * drm_d + kbl[k] * key_d + ll[k] * led_d;
+        sr[k] = pr[k] * pad_d + bb[k] * bas_d + dbs[k] * drm_d + kbr[k] * key_d + lr2[k] * led_d;
+        rv[k] = 0.5f * (pl[k] + pr[k]) * pad_r + bb[k] * bas_r + dbs[k] * drm_r + 0.5f * (kbl[k] + kbr[k]) * key_r + ll[k] * led_r;
     }
     perf_rise(dl, dr, rv, n);                        /* RISE: noise into the mix and the reverb */
     fx_process(dl, dr, sl, sr, rv, n);
@@ -135,6 +138,7 @@ void app_panic(void)
         dv[s].on = 0;
     for (int i = 0; i < NKV; i++)
         kv[i].note = -1;
+    lv.note = -1;
     clk.run = 0;
 }
 
@@ -143,6 +147,7 @@ void app_init(void)
     pad_init();
     fx_init();
     keys_init();
+    lead_init();
     drum_defaults();
     harmony_defaults();
     for (int i = 0; i < NPV; i++)
@@ -234,6 +239,8 @@ static struct {
     uint32_t trans_at, frame, glint_at, act_seen[5], act_at[5];
     uint8_t last_chord, sslot, have[NSONG];
     uint32_t save_down;
+    uint32_t lead_keys;
+    uint32_t dimk, midk;                  /* (the keys' lights: glowing, brighter) */                   /* the keys playing the lead (they let go on it, whatever the page) */
     uint32_t rise_t0;                     /* the RISE key went down (0: not held) */                   /* SAVE went down (0: not held, or its hold already acted) */   /* eng: PAD 0, BASS 1, KEYS 2 */   /* the chord slot, the chords' and sound's pages, PAD 0 / BASS 1 */
     uint32_t t0, last_draw, keys, btn;
     uint8_t chime_off, bell1, bell2;
@@ -329,7 +336,7 @@ static void draw_home_panel(uint32_t now)
         box(x, y, 10, 5, on ? C_CYAN : beat ? RGB(75, 22, 112) : RGB(42, 14, 74), 256);
     }
     {   /* the parts: a light each, flashing as it plays */
-        static const char *const TR[5] = {"DRM", "BAS", "PAD", "KEY", "ARP"};
+        static const char *const TR[5] = {"DRM", "BAS", "PAD", "LEAD", "ARP"};
         static const uint16_t TC[5] = {RGB(255, 46, 151), RGB(0, 240, 255), RGB(228, 0, 255), RGB(255, 138, 31), RGB(255, 229, 59)};
         for (k = 0; k < 5; k++) {
             int32_t x = px0 + 8 + k * 42, y = py0 + 58;
@@ -643,8 +650,8 @@ static void sound_knobs(const char **nm, int32_t *pos, char val[4][12])
 {
     for (int k = 0; k < 4; k++) {
         int pi = ui.spage * 4 + k;
-        uint8_t v = ui.eng == 2 ? ky[pi % NKY] : ui.eng ? bs[pi] : pd[pi];
-        nm[k] = ui.eng == 2 ? KY_NAME[pi % NKY] : ui.eng ? BS_NAME[pi] : PD_NAME[pi];
+        uint8_t v = ui.eng == 3 ? ld[pi % NLD] : ui.eng == 2 ? ky[pi % NKY] : ui.eng ? bs[pi] : pd[pi];
+        nm[k] = ui.eng == 3 ? LD_NAME[pi % NLD] : ui.eng == 2 ? KY_NAME[pi % NKY] : ui.eng ? BS_NAME[pi] : PD_NAME[pi];
         val[k][0] = 0;
         if (ui.eng == 0 && pi == PD_CHORUS) { cat(val[k], CHORUS_NAME[v & 3]); pos[k] = (v & 3) * 33; }
         else if (ui.eng == 1 && pi == BS_OCT) { catn(val[k], (int32_t)v - 1); pos[k] = v * 50; }
@@ -658,25 +665,27 @@ static void draw_sound(void)
     char t[48], val[4][12];
     const char *nm[4];
     int32_t pos[4];
-    static const char *const ENG_NAME[3] = {"PAD", "BASS", "KEYS"};
+    static const char *const ENG_NAME[4] = {"PAD", "BASS", "KEYS", "LEAD"};
     const uint8_t *p = ui.eng == 1 ? bs : pd;
-    uint16_t ec = ui.eng == 2 ? C_ORANGE : ui.eng ? C_CYAN : C_MAG;
+    uint16_t ec = ui.eng == 3 ? C_ORANGE : ui.eng == 2 ? C_YELLOW : ui.eng ? C_CYAN : C_MAG;
     /* the envelope as a ridge: attack, decay to sustain, release (in screen x) */
     float a = (float)p[ui.eng ? BS_ATK : PD_ATK], d = (float)p[ui.eng ? BS_DEC : PD_DEC], su = (float)p[ui.eng ? BS_SUS : PD_SUS],
           re = (float)p[ui.eng ? BS_REL : PD_REL];
     if (ui.eng == 2) { a = (float)ky[KY_ATK]; d = (float)ky[KY_DECAY]; su = 0.0f; re = (float)ky[KY_REL]; }
+    if (ui.eng == 3) { a = (float)ld[LD_ATK] * 0.6f; d = 40.0f; su = LP[lead_patch].s * 100.0f; re = LP[lead_patch].r * 100.0f; }
     float x1 = 14.0f + a * 0.6f, x2 = x1 + 10.0f + d * 0.5f, x3 = x2 + 40.0f, x4 = fm_minf(x3 + 10.0f + re * 0.9f, 226.0f);
     float ytop = 132.0f, ybot = 188.0f, ys = ybot - (ybot - ytop) * su / 100.0f;
     sound_knobs(nm, pos, val);
     t[0] = 0;
     if (ui.eng == 2) { cat(t, KP[key_patch].name); cat(t, ui.spage ? "  .  2/2" : "  .  1/2"); }
-    else { cat(t, PAGE_NAME[ui.spage]); cat(t, "  .  SELECT: "); cat(t, ENG_NAME[(ui.eng + 1) % 3]); }
+    else if (ui.eng == 3) { cat(t, LP[lead_patch].name); cat(t, ui.spage ? "  .  2/2" : "  .  1/2"); }
+    else { cat(t, PAGE_NAME[ui.spage]); cat(t, "  .  SELECT: "); cat(t, ENG_NAME[(ui.eng + 1) % 4]); }
     for (S0 = 0; S0 < 240; S0 += SH) {
         cv_begin(SW, SH, C_BLACK);
         cv_oy = -S0; cv_y0 = 0; cv_y1 = SH;
-        header(ui.eng == 2 ? T_KEYS : ui.eng ? T_BASS : T_PAD, ec, t);
+        header(ui.eng == 3 ? T_LEAD : ui.eng == 2 ? T_KEYS : ui.eng ? T_BASS : T_PAD, ec, t);
         if (S0 < 124) {                                           /* the scope: the engine's last sound */
-            const float *sc = ui.eng == 2 ? scope_keys : ui.eng ? scope_bass : scope_pad;
+            const float *sc = ui.eng == 3 ? scope_lead : ui.eng == 2 ? scope_keys : ui.eng ? scope_bass : scope_pad;
             uint32_t at = ui.eng == 2 ? scope_ki : ui.eng ? 110u : scope_i;
             int32_t er, eg, eb;
             frame_rect(8, 42, 224, 76, RGB(75, 22, 112), 256);
@@ -716,7 +725,7 @@ static void draw_sound(void)
             }
             box(8, 191, 224, 1, C_PINK, 256);
         }
-        footer(nm, pos, val, ec, ui.spage, ui.eng == 2 ? 2 : 4);
+        footer(nm, pos, val, ec, ui.spage, ui.eng >= 2 ? 2 : 4);
         finish_strip();
         cv_blit(0, (uint32_t)S0);
     }
@@ -857,7 +866,7 @@ static void big_knob(float cx, float cy, float rad, int32_t v, uint16_t c, int b
 static void draw_perf(uint32_t now)
 {
     static const char *const TRICK[6] = {"FILL", "LOOP", "TAPE", "RISE", "KEY-", "KEY+"};
-    static const char *const TR[5] = {"DRM", "BAS", "PAD", "KEY", "ARP"};
+    static const char *const TR[5] = {"DRM", "BAS", "PAD", "LEAD", "ARP"};
     char t[48];
     t[0] = 0; cat(t, "KEY "); cat(t, NOTE_NAME[hx.key]); cat(t, "  .  "); catn(t, tempo.bpm); cat(t, " BPM  .  "); cat(t, SCENE_NAME[scene_cur]);
     for (S0 = 0; S0 < 240; S0 += SH) {
@@ -938,38 +947,45 @@ static void dream_row(int r, char *v)               /* what a row of the DREAM p
     case L_DRUMS: cat(v, GROOVE[tempo.groove].name); cat(v, " . "); cat(v, KIT_NAME[drm.kit]); break;
     case L_BASS: cat(v, BPAT[arr.bpat].name); break;
     case L_PAD: cat(v, RPAT[arr.rpat].name); cat(v, " . CHORUS "); cat(v, CHORUS_NAME[pd[PD_CHORUS] & 3]); break;
-    default: cat(v, KP[key_patch].name); cat(v, " . "); cat(v, AM_NAME[arp.mode]); break;
+    case L_KEYS: cat(v, KP[key_patch].name); cat(v, " . "); cat(v, AM_NAME[arp.mode]); break;
+    default: {                                                  /* the lead: its sound and the hook's first notes */
+        int nn = 0;
+        cat(v, LP[lead_patch].name); cat(v, " .");
+        for (int k = 0; k < LM_N && nn < 5; k++)
+            if (lm[k] > LM_TIE) { cat(v, " "); cat(v, NOTE_NAME[(hx.key + 120 + deg_semi(lm[k])) % 12]); nn++; }
+        break;
+    }
     }
 }
 
 static void draw_dream(void)
 {
-    static const uint16_t RC[NLOCK] = {RGB(255, 229, 59), RGB(228, 0, 255), RGB(255, 46, 151), RGB(0, 240, 255), RGB(228, 0, 255), RGB(255, 138, 31)};
+    static const uint16_t RC[NLOCK] = {RGB(255, 229, 59), RGB(228, 0, 255), RGB(255, 46, 151), RGB(0, 240, 255), RGB(228, 0, 255), RGB(255, 229, 59), RGB(255, 138, 31)};
     char t[48], val[4][12];
     const char *nm[4] = {"MOOD", "BUSY", "BRIGHT", "SWING"};
     int32_t pos[4] = {dr.mood * 33, dr.busy, dr.bright, dr.swing * 100 / 60};
     for (int k = 0; k < 4; k++) val[k][0] = 0;
     cat(val[0], MOOD_NAME[dr.mood]); catn(val[1], dr.busy); catn(val[2], dr.bright); catn(val[3], dr.swing);
-    t[0] = 0; cat(t, "REC: ROLL . KEYS 1-6: LOCK");
+    t[0] = 0; cat(t, "REC: ROLL . EDIT: HOOK . 1-7: LOCK");
     for (S0 = 0; S0 < 240; S0 += SH) {
         cv_begin(SW, SH, C_BLACK);
         cv_oy = -S0; cv_y0 = 0; cv_y1 = SH;
         header(T_DREAM, C_YELLOW, t);
         for (int r = 0; r < NLOCK; r++) {
-            int32_t y = 42 + r * 25;
+            int32_t y = 41 + r * 22;
             int lk = dr.lock >> r & 1u;
             char v[48];
-            if (lk) box(6, y, 228, 22, RC[r], 40);
-            frame_rect(6, y, 228, 22, lk ? RC[r] : RGB(46, 35, 80), 256);
-            cv_text(12, y + 3, &FONT_XS, LOCK_NAME[r], RC[r]);
+            if (lk) box(6, y, 228, 20, RC[r], 40);
+            frame_rect(6, y, 228, 20, lk ? RC[r] : RGB(46, 35, 80), 256);
+            cv_text(12, y + 2, &FONT_XS, LOCK_NAME[r], RC[r]);
             dream_row(r, v);
-            cv_text(70, y + 3, &FONT_XS, v, C_INK);
+            cv_text(70, y + 2, &FONT_XS, v, C_INK);
             /* the lock: shut and lit, or open */
-            frame_rect(216, y + 10, 10, 8, lk ? RC[r] : RGB(110, 96, 150), 256);
-            if (lk) box(217, y + 11, 8, 6, RC[r], 256);
-            box(218, y + 5, 1, 5, lk ? RC[r] : RGB(110, 96, 150), 256);
-            box(lk ? 223 : 224, y + 5, 1, lk ? 5 : 3, lk ? RC[r] : RGB(110, 96, 150), 256);
-            box(218, y + 4, lk ? 6 : 7, 1, lk ? RC[r] : RGB(110, 96, 150), 256);
+            frame_rect(216, y + 9, 10, 8, lk ? RC[r] : RGB(110, 96, 150), 256);
+            if (lk) box(217, y + 10, 8, 6, RC[r], 256);
+            box(218, y + 4, 1, 5, lk ? RC[r] : RGB(110, 96, 150), 256);
+            box(lk ? 223 : 224, y + 4, 1, lk ? 5 : 3, lk ? RC[r] : RGB(110, 96, 150), 256);
+            box(218, y + 3, lk ? 6 : 7, 1, lk ? RC[r] : RGB(110, 96, 150), 256);
         }
         footer(nm, pos, val, C_YELLOW, 0, 1);
         finish_strip();
@@ -1155,10 +1171,18 @@ static void knob(int e, int32_t d)
         return;
     }
     if (ui.stage == ST_SOUND) {                                   /* the pad's or the bass's sound */
-        static const char *const EN3[3] = {"PAD", "BASS", "KEYS"};
-        if (e == EN_SELECT) { ui.eng = (uint8_t)((ui.eng + 3 + st) % 3); ui.spage = 0; app_say("SOUND", EN3[ui.eng]); return; }
+        static const char *const EN3[4] = {"PAD", "BASS", "KEYS", "LEAD"};
+        if (e == EN_SELECT) { ui.eng = (uint8_t)((ui.eng + 4 + st) % 4); ui.spage = 0; app_say("SOUND", EN3[ui.eng]); return; }
         if (e == EN_PRESET && ui.eng == 2) { key_patch = (uint8_t)clamp((int32_t)key_patch + st, 0, NKP - 1); app_say("KEYS", KP[key_patch].name); return; }
+        if (e == EN_PRESET && ui.eng == 3) { lead_patch = (uint8_t)clamp((int32_t)lead_patch + st, 0, NLP - 1); app_say("LEAD", LP[lead_patch].name); return; }
         if (e < EN_K1 || e > EN_K4) return;
+        if (ui.eng == 3) {
+            int pi = (ui.spage * 4 + (e - EN_K1)) % NLD;
+            ld[pi] = (uint8_t)clamp((int32_t)ld[pi] + d * 2, 0, 100);
+            catn(v, ld[pi]);
+            app_say(LD_NAME[pi], v);
+            return;
+        }
         if (ui.eng == 2) {
             int pi = (ui.spage * 4 + (e - EN_K1)) % NKY;
             ky[pi] = (uint8_t)clamp((int32_t)ky[pi] + d * 2, 0, 100);
@@ -1226,10 +1250,11 @@ static void input(void)
         if (bdown >> B_FX & 1u) ui.stage = ST_FX;
         if (bdown >> B_ARP & 1u) ui.stage = ST_ARP;
         if (bdown >> B_LFO & 1u) ui.stage = ST_PERF;
+        if ((bdown >> B_EDIT & 1u) && ui.stage == ST_DREAM) { dream_hook(); app_say("HOOK", "NEW"); }
         if ((bdown >> B_EDIT & 1u) && ui.stage == ST_ARP) { ui.apage ^= 1u; app_say("EDIT", ui.apage ? "SOUND LOW BRIGHT LEVEL" : "MODE RATE OCTAVE GATE"); }
         if ((bdown >> B_EDIT & 1u) && ui.stage == ST_FX) { ui.fpage = (uint8_t)((ui.fpage + 1u) % NFXPAGE); app_say("PAGE", FX_PAGE[ui.fpage]); }
         if ((bdown >> B_EDIT & 1u) && ui.stage == ST_CHORDS) { ui.cpage ^= 1u; app_say("EDIT", ui.cpage ? "BASS PAD PUMP LENGTH" : "ROOT TYPE VOICE KEY"); }
-        if ((bdown >> B_EDIT & 1u) && ui.stage == ST_SOUND) { ui.spage = (uint8_t)((ui.spage + 1u) % (ui.eng == 2 ? 2u : 4u)); app_say("PAGE", PAGE_NAME[ui.spage]); }
+        if ((bdown >> B_EDIT & 1u) && ui.stage == ST_SOUND) { ui.spage = (uint8_t)((ui.spage + 1u) % (ui.eng >= 2 ? 2u : 4u)); app_say("PAGE", ui.eng >= 2 ? (ui.spage ? "2/2" : "1/2") : PAGE_NAME[ui.spage]); }
         if ((bdown >> B_EDIT & 1u) && ui.stage == ST_SEQ) { ui.page ^= 1u; app_say("EDIT", ui.page ? "SNAP DRIVE GATE PAN" : "TUNE DECAY TONE LEVEL"); }
         if (bdown >> B_HOME & 1u) { if (ui.stage == ST_HOME) intro_start(); else ui.stage = ST_HOME; }
         if (bdown >> B_GLO & 1u) ui.stage = ui.stage == ST_SYS ? ST_HOME : ST_SYS;
@@ -1273,6 +1298,7 @@ static void input(void)
         for (int e = 0; e < NE; e++) knob(e, plat_enc(e));
         for (uint32_t k = 0; k < NKEYS; k++) {
             uint32_t bit = 1u << k;
+            if ((kup & bit) && (ui.lead_keys & bit)) { lead_key(LEAD_KEY0 + (int32_t)k, 0); ui.lead_keys &= ~bit; continue; }
             if (ui.stage == ST_PERF && !sel_held) {               /* PERFORM: white keys the chords, black keys the tricks */
                 int w = white_index(k), bi = black_index(k);
                 if ((kdown & bit) && w >= 0 && w < 7) {
@@ -1308,7 +1334,7 @@ static void input(void)
             if ((ui.stage == ST_HOME || ui.stage == ST_PERF) && sel_held) {   /* SEL + a white key: 1-5 mute a part, 6-9 a scene */
                 int w = white_index(k);
                 if (kdown & bit) {
-                    static const char *const TR[5] = {"DRUMS", "BASS", "PAD", "KEYS", "ARP"};
+                    static const char *const TR[5] = {"DRUMS", "BASS", "PAD", "LEAD", "ARP"};
                     if (w >= 0 && w < 5) { mutes ^= (uint8_t)(1u << w); song_dirty = 1; app_say(TR[w], mutes >> w & 1u ? "MUTED" : "ON"); }
                     else if (w >= 5 && w < 9) { scene_go(w - 5); app_say("SCENE", SCENE_NAME[w - 5]); }
                 }
@@ -1347,6 +1373,9 @@ static void input(void)
             } else if (ui.stage == ST_ARP || (ui.stage == ST_SOUND && ui.eng == 2)) {   /* the keys' sound; the arp takes held keys */
                 if (kdown & bit) { if (!clk.run || ui.stage == ST_SOUND) keys_key(53 + (int32_t)k, 1); }
                 else if (kup & bit) keys_key(53 + (int32_t)k, 0);
+            } else if (ui.stage == ST_HOME || (ui.stage == ST_SOUND && ui.eng == 3)) {   /* HOME and the lead's sound: the lead */
+                if (kdown & bit) { lead_key(LEAD_KEY0 + (int32_t)k, 1); ui.lead_keys |= bit; }
+                else if (kup & bit) pad_key(53 + (int32_t)k, 0);  /* (a pad note held from another page) */
             } else if (ui.stage == ST_SOUND && ui.eng == 1) {     /* the sound page, BASS: the keys play the bass */
                 if (kdown & bit) pad_key(29 + (int32_t)k, 2);
                 else if (kup & bit) pad_key(29 + (int32_t)k, 3);
@@ -1383,8 +1412,20 @@ static void input(void)
     ui.keys = keys;
     ui.btn = btn;
     leds = btn | (clk.run ? LED_PLAY_GREEN : 0u) | (ui.stage == ST_SEQ || ui.stage == ST_CHORDS ? 1u << B_SEQ : 0u) | (ui.stage == ST_SOUND ? 1u << B_ENV : 0u) | (ui.stage == ST_FX ? 1u << B_FX : 0u) | (ui.stage == ST_ARP ? 1u << B_ARP : 0u) | (ui.stage == ST_SYS ? 1u << B_GLO : 0u) | (song_dirty ? 1u << B_SAVE : 0u) | (ui.stage == ST_DREAM ? 1u << B_REC : 0u) | (ui.stage == ST_PERF ? 1u << B_LFO : 0u) | (scene_next >= 0 && (now / 200u) & 1u ? 3u << B_OCTDN : 0u) | (ui.stage == ST_SEQ && ui.page ? 1u << B_EDIT : 0u);
-    plat_glow(1);
-    plat_leds(leds, keys | lit);
+    {   /* HOME (SEL not held): the lead's keys: the scale glowing, the chord playing brighter, the keys played lit */
+        uint32_t dimk = 0, midk = 0;
+        if (ui.stage == ST_HOME && !(ui.btn >> B_SEL & 1u)) {
+            uint16_t pcs = chord_pcs(chord_now);
+            for (uint32_t k = 0; k < NKEYS; k++) {
+                int pc = (int)((LEAD_KEY0 + k + 120u - hx.key) % 12u);
+                if (pcs >> pc & 1u) midk |= 1u << k;
+                else if (MAJ_BITS >> pc & 1u) dimk |= 1u << k;
+            }
+        }
+        ui.dimk = dimk; ui.midk = midk;
+        plat_lights(leds, keys | lit, ~leds, dimk, 2);
+        plat_lights_mid(0, midk & ~(keys | lit));
+    }
 }
 
 void app_input_only(void) { input(); }
@@ -1482,6 +1523,12 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "live")) *got = perf.live;
     else if (!strcmp(what, "chordnow")) *got = chord_now;
     else if (!strcmp(what, "tape")) *got = ts.on;
+    else if (!strcmp(what, "lnote")) *got = lv.note >= 0 && lv.stage < 2 ? lv.note : -1;
+    else if (!strcmp(what, "lauto")) *got = lv.auto_on;
+    else if (!strcmp(what, "lpatch")) *got = lead_patch;
+    else if (!strcmp(what, "lnotes")) { int c = 0; for (int k = 0; k < LM_N; k++) c += lm[k] > LM_TIE; *got = c; }
+    else if (!strcmp(what, "dimk")) *got = (int32_t)ui.dimk;
+    else if (!strcmp(what, "midk")) *got = (int32_t)ui.midk;
     else if (!strcmp(what, "mutes")) *got = mutes;
     else if (!strcmp(what, "songslot")) *got = song_slot;
     else if (!strcmp(what, "dirty")) *got = song_dirty;

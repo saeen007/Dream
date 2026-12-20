@@ -4,7 +4,7 @@ Usage: python3 tools/make_titles.py fonts/Audiowide-Regular.ttf titles.h [previe
 import sys
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
-WORDS = ["DRUMS", "CHORDS", "PAD", "BASS", "KEYS", "FX", "ARP", "SYSTEM", "DREAM", "PERFORM", "SONG"]
+WORDS = ["DRUMS", "CHORDS", "PAD", "BASS", "KEYS", "FX", "ARP", "SYSTEM", "DREAM", "PERFORM", "SONG", "LEAD"]
 SIZE, PAD = 17, 3
 f = ImageFont.truetype(sys.argv[1], SIZE)
 asc, desc = f.getmetrics()

@@ -7,13 +7,15 @@
  * Each part sends to the delay and the reverb; NIGHT opens the returns together. Included by app.c. */
 
 enum { FX_DTIME, FX_DFB, FX_DTONE, FX_DMIX, FX_RSIZE, FX_RDAMP, FX_RPRE, FX_RMIX, FX_DRIVE, FX_WOW, FX_HISS, FX_AGE,
-       FX_PAD_D, FX_PAD_R, FX_DRM_D, FX_DRM_R, FX_BAS_D, FX_BAS_R, FX_KEY_D, FX_KEY_R, FX_NIGHT, FX_D2R, FX_WIDTH, FX_X, NFX };
+       FX_PAD_D, FX_PAD_R, FX_DRM_D, FX_DRM_R, FX_BAS_D, FX_BAS_R, FX_KEY_D, FX_KEY_R, FX_NIGHT, FX_D2R, FX_WIDTH, FX_X,
+       FX_LED_D, FX_LED_R, FX_X2, FX_X3, NFX };
+#define NFX_V1 24                                 /* (the FX a version-1 song keeps)*/
 static const char *const FX_NAME[NFX] = {"TIME", "FEEDBK", "TONE", "MIX", "SIZE", "DAMP", "PRE", "MIX", "DRIVE", "WOW",
-                                         "HISS", "AGE", "PAD D", "PAD R", "DRM D", "DRM R", "BAS D", "BAS R", "KEY D", "KEY R",
-                                         "NIGHT", "D>REV", "WIDTH", "-"};
-#define NFXPAGE 6
-static const char *const FX_PAGE[NFXPAGE] = {"DELAY", "REVERB", "TAPE", "SENDS", "SENDS 2", "MASTER"};
-static uint8_t fxp[NFX] = {2, 40, 45, 45, 70, 55, 30, 45, 25, 20, 0, 30, 25, 55, 10, 30, 0, 5, 35, 45, 40, 40, 55, 0};
+                                         "HISS", "AGE", "PAD D", "PAD R", "DRM D", "DRM R", "BAS D", "BAS R", "ARP D", "ARP R",
+                                         "NIGHT", "D>REV", "WIDTH", "-", "LEAD D", "LEAD R", "-", "-"};
+#define NFXPAGE 7
+static const char *const FX_PAGE[NFXPAGE] = {"DELAY", "REVERB", "TAPE", "SENDS", "SENDS 2", "MASTER", "SENDS 3"};
+static uint8_t fxp[NFX] = {2, 40, 45, 45, 70, 55, 30, 45, 25, 20, 0, 30, 25, 55, 10, 30, 0, 5, 35, 45, 40, 40, 55, 0, 30, 40, 0, 0};
 #define NDTIME 6
 static const char *const DTIME_NAME[NDTIME] = {"1/16", "1/8", "1/8.", "1/4", "1/4.", "1/2"};
 static const float DTIME_BEATS[NDTIME] = {0.25f, 0.5f, 0.75f, 1.0f, 1.5f, 2.0f};

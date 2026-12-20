@@ -268,7 +268,7 @@ static int arp_notes(uint32_t abs_step, int8_t *out)   /* the notes to walk: the
 static void arp_block(void)
 {
     kev_n = 0;
-    if (arp.mode == AM_OFF || (mutes & (M_ARP | M_KEY)))
+    if (arp.mode == AM_OFF || (mutes & M_ARP))
         return;
     for (uint32_t e = 0; e < ev_n; e++) {
         uint32_t abs = ev_abs[e], every = AR_STEPS[arp.rate % NAR];

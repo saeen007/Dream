@@ -31,6 +31,10 @@ expect fpage 5
 shot fx_master.png
 tap EDIT
 wait 50
+expect fpage 6
+shot fx_sends3.png
+tap EDIT
+wait 50
 expect fpage 0
 wait 6000
 wavstop

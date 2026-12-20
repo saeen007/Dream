@@ -1,0 +1,72 @@
+# D.R.E.A.M LEAD: the hook plays by itself, the keyboard takes over and hands back, mute, the sound page, a new hook
+wait 400
+tap SEL
+wait 300
+expect scene 2
+expect lpatch 0
+shot lead_home_stopped.png
+tap PLAY
+wav lead.wav
+wait 5400
+expect lauto 1
+shot lead_home.png
+key 7 down
+wait 60
+expect lnote 72
+expect lauto 0
+shot lead_live.png
+key 11 down
+wait 300
+expect lnote 76
+key 11 up
+wait 60
+expect lnote 72
+key 7 up
+wait 1200
+expect lnote -1
+wait 4000
+expect lauto 1
+press SEL
+wait 30
+key 6 down
+wait 30
+key 6 up
+wait 30
+release SEL
+wait 50
+expect mutes 8
+wait 2700
+expect lnote -1
+press SEL
+key 6 down
+wait 30
+key 6 up
+release SEL
+wait 50
+expect mutes 0
+tap ENV
+wait 100
+turn SELECT 3
+wait 100
+shot lead_sound.png
+turn PRESET 1
+wait 50
+expect lpatch 1
+turn PRESET 3
+wait 50
+expect lpatch 4
+turn K1 -6
+wait 2700
+wavstop
+tap REC
+wait 200
+expect stage 8
+tap EDIT
+wait 100
+expect dirty 1
+shot lead_dream.png
+tap PLAY
+wait 300
+tap HOME
+wait 200
+shot lead_lights.png

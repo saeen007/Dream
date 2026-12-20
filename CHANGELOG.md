@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9 (layer 8: LEAD)
+- LEAD: a monophonic analog-style lead (one voice, glide when played legato, a vibrato that fades in): NEON SAW, PWM SQUARE, SOFT WHISTLE, SYNC LEAD, VOX SAX, OCT PLUCK; TONE, RESO, ENV, GLIDE, VIB, DETUNE, ATTACK, LEVEL (ENV, SELECT to LEAD). Its own sends (FX: SENDS 3).
+- It takes the KEYS' place as a part (the light, the mute: SEL + white key 4). The keys' FM sound is the arp's; the arp mutes on its own key.
+- On HOME the keys play the lead, and the keyboard lights show what fits: the scale glowing, the chord playing brighter, the keys played lit.
+- The hook: DREAM writes the lead a four-bar melody (phrase, answer, phrase, ending), its own version for each scene (verse thinner, chorus whole, break an echo); on the beats its notes follow the chord playing, so it fits after a chord, key or chord-key change. EDIT on DREAM: a new hook only. A seventh lock: LEAD. A new song has a hook too.
+- When you play, the hook steps aside; a bar after you stop, it comes back.
+- Songs are now version 2; version-1 songs still load (they get the lead's defaults and a hook from their chords).
+- FX: KEY D / KEY R are now ARP D / ARP R.
+
 ## 0.8 (layer 7: PERFORM)
 - PERFORM (the LFO button): a page for playing live, with the scenes, the mutes, four big neon knobs, seven chord keys and six tricks.
 - Macros: FILTER (a low-pass to the left, a high-pass to the right, on the whole mix; it catches at the middle, which is off), NIGHT, PUMP (the pad, bass and keys duck on every kick) and RISE (white noise swept upward into the reverb).

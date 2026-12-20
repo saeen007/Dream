@@ -106,7 +106,7 @@ static volatile uint32_t act_n[5];
 #define M_DRM 1u
 #define M_BAS 2u
 #define M_PAD 4u
-#define M_KEY 8u
+#define M_LED 8u                                 /* the LEAD (this bit was the KEYS until 0.9) */
 #define M_ARP 16u
 static volatile uint8_t mutes;             /* what has played, counted (DRM BAS PAD KEY ARP): the HOME lights */
 static volatile uint8_t drum_req[NDRUM];   /* the main loop's hits (keys, a knob's audition), played by the render */   /* kicks played: the sun pulses on each (the screen reads it) */

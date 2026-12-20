@@ -1,4 +1,4 @@
-# D.R.E.A.M manual (layer 7: PERFORM)
+# D.R.E.A.M manual (layer 8: LEAD)
 
 ## The intro
 At power-on the night falls on a distant planet: stars, the sun rising over a neon grid, two moons, the astronaut, then the D.R.E.A.M logo. Press any key or button to skip it.
@@ -18,10 +18,12 @@ At power-on the night falls on a distant planet: stars, the sun rising over a ne
 | OCT- / OCT+ | The scene before / after (A INTRO, B VERSE, C CHORUS, D BREAK); while playing, on the next bar |
 | GLO | SYSTEM: CPU, dropouts, cores, voices, flash, boots; the scanlines and the frame rate. GLO again: HOME |
 | PRESET | HOME and the drum grid: the groove (NIGHT DRIVE, CHILL HOP, DREAM POP, SLOW JAM, OUTRUN, VAPOR, SUNSET, EMPTY). The chords: the progression |
-| SELECT | The drum grid: the drum. The chords: the slot. The sound: PAD, BASS or KEYS |
+| SELECT | The drum grid: the drum. The chords: the slot. The sound: PAD, BASS, KEYS or LEAD |
 
 ## The planet (HOME)
-The grid rolls a line a beat, the sun pulses on every kick and the astronaut's visor glints at every chord. The panel shows the chords (the one playing lit), the bar, and a light for each part (DRM, BAS, PAD, KEY, ARP) that flashes as it plays. The keys play the pad over the beat.
+The grid rolls a line a beat, the sun pulses on every kick and the astronaut's visor glints at every chord. The panel shows the chords (the one playing lit), the bar, and a light for each part (DRM, BAS, PAD, LEAD, ARP) that flashes as it plays.
+
+**The keys play the LEAD** over the beat, and the keyboard lights show you what fits: the keys in the song's scale glow, the notes of the chord playing glow brighter (they move with every chord), and the keys you play light up. The brighter keys always sound right on the beat; the glowing ones are good passing notes; the dark ones are outside the key, for when you mean it. When you start playing, the song's own hook steps aside; a bar after you stop, it comes back.
 
 | Knob | On HOME |
 |---|---|
@@ -30,7 +32,7 @@ The grid rolls a line a beat, the sun pulses on every kick and the astronaut's v
 | K3 | Kit: LINN, DMX, DREAM 808 |
 | K4 | The drums' level |
 
-**SEL held on HOME:** the first five white keys mute or unmute DRUMS, BASS, PAD, KEYS, ARP (their lights show what plays; a muted part's light is struck through); the next four white keys jump to scene A, B, C, D. A muted part plays no new notes; what is sounding rings out.
+**SEL held on HOME:** the first five white keys mute or unmute DRUMS, BASS, PAD, LEAD, ARP (their lights show what plays; a muted part's light is struck through); the next four white keys jump to scene A, B, C, D. A muted part plays no new notes; what is sounding rings out.
 
 ## PERFORM (LFO)
 The page for playing live. At the top the scenes and the parts (SEL held: the first five white keys mute, the next four pick the scene, as on HOME); in the middle four big knobs; below, the chord keys and the tricks. The tricks let go when you leave the page.
@@ -61,15 +63,18 @@ A song is everything you hear: tempo, swing, key, the sounds, the FX, the kits, 
 **SONGS (hold SAVE):** eight slots. SELECT chooses one, SAVE saves the song there, EDIT loads it, REC starts a new song. The song you last saved or loaded comes back at power-on.
 
 ## DREAM (REC)
-Rolls a song idea: key and tempo, chords, drums, bass, pad, keys and arp, and writes the four scenes as intro, verse, chorus and break (it starts playing, on the chorus). **REC** or **PRESET** rolls again.
+Rolls a song idea: key and tempo, chords, drums, bass, pad, keys and arp, and the lead with a hook, and writes the four scenes as intro, verse, chorus and break (it starts playing, on the chorus). **REC** or **PRESET** rolls again.
 
-- **White keys 1-6** lock KEY, CHORDS, DRUMS, BASS, PAD, KEYS: a locked part stays as it is when you roll (lit keys show the locks).
+- **White keys 1-7** lock KEY, CHORDS, DRUMS, BASS, PAD, KEYS, LEAD: a locked part stays as it is when you roll (lit keys show the locks).
+- **EDIT**: a new hook only, everything else as it is. Press it until a melody grabs you. The LEAD row shows the hook's first notes.
 - **K1 MOOD**: NIGHT (slow, dark, minor), DREAM (lush 7ths and 9ths), SUNNY (brighter, faster, city pop), DRIVE (outrun: driving, minor).
 - **K2 BUSY**: how much happens (ghost hats, shaker, 16th arps, stabs, 8-chord progressions).
 - **K3 BRIGHT**: more colour in the chords (9ths, 11ths), brighter filters and keys.
 - **K4 SWING**: the groove's swing.
 
 SAVE when you like it: a roll is only kept once saved.
+
+**The hook.** DREAM writes the lead a four-bar melody: a phrase, an answer, the phrase again, and an ending that lands home. Each scene gets its own version of it: the intro is muted, the verse plays a thinner one, the chorus the whole hook, the break an echo of its first half. On the beats, a note that isn't in the chord playing moves to the nearest one that is, so the hook still fits when you change the chords, the key, or hold a chord key on PERFORM.
 
 ## The drum grid (SEQ)
 - **White keys** (16): the selected drum's steps, on / off. Hold **SEL** and press a white key for an accent (louder).
@@ -135,8 +140,16 @@ A four-operator FM sound (the DX family's). **PRESET** chooses it; two pages of 
 | 1 | BRIGHT (the FM's depth) | DECAY | TAIL (release) | DETUNE |
 | 2 | VIB (vibrato) | ATTACK | SPREAD (stereo) | LEVEL |
 
+## The lead's sound (ENV, SELECT to LEAD)
+A monophonic analog-style lead: one voice, gliding when you play legato, with a vibrato that fades in as a note is held. **PRESET** chooses the sound: NEON SAW (detuned saws), PWM SQUARE, SOFT WHISTLE (with breath), SYNC LEAD (swept hard sync), VOX SAX (breathy, reedy), OCT PLUCK (an octave stacked, plucked). The keys play it on this page too. Two pages of controls (EDIT):
+
+| Page | K1 | K2 | K3 | K4 |
+|---|---|---|---|---|
+| 1 | TONE (the filter) | RESO | ENV (the filter's sweep) | GLIDE |
+| 2 | VIB (vibrato depth) | DETUNE | ATTACK | LEVEL |
+
 ## The FX (FX)
-Every part sends to one tape delay and one reverb; the whole mix then goes through a tape stage. The screen is a vectorscope: the mix's left against its right (wide sounds spread out, mono ones stand up straight). **EDIT** steps through six pages:
+Every part sends to one tape delay and one reverb; the whole mix then goes through a tape stage. The screen is a vectorscope: the mix's left against its right (wide sounds spread out, mono ones stand up straight). **EDIT** steps through seven pages:
 
 | Page | K1 | K2 | K3 | K4 |
 |---|---|---|---|---|
@@ -144,8 +157,9 @@ Every part sends to one tape delay and one reverb; the whole mix then goes throu
 | REVERB | SIZE | DAMP | PRE (pre-delay) | MIX |
 | TAPE | DRIVE | WOW (wow and flutter) | HISS | AGE (rolls the top off) |
 | SENDS | PAD D (pad to delay) | PAD R (pad to reverb) | DRM D | DRM R |
-| SENDS 2 | BAS D | BAS R | KEY D | KEY R |
+| SENDS 2 | BAS D | BAS R | ARP D (the keys' sound) | ARP R |
 | MASTER | NIGHT (opens delay and reverb together, darkens the tape) | D>REV (the echoes into the reverb) | WIDTH (the mix's stereo width) | - |
+| SENDS 3 | LEAD D | LEAD R | - | - |
 
 Each drum sends its own share (the snare and the clap the most, the kick hardly). When the tempo changes, the delay glides to its new time, like tape.
 
