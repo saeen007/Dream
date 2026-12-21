@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.0.1
+- A new firmware identity: `FM-1_586243…` (1.0 was `FM-1_37326…`, which another firmware uses too). Nothing changes on the FM-1; installing 1.0.1 over 1.0 works as any update.
 - Fixed: DREAM could roll an empty drum pattern (about one roll in four in the DREAM mood), and NIGHT picked the wrong grooves; 1.0's new grooves had shifted the list DREAM picks from. The grooves now go by name, and a test rolls each mood 100 times.
 
 ## 1.0 - tested on FM-1 units with both flash chips, from stock V15 and from another firmware

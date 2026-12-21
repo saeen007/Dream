@@ -59,7 +59,7 @@ Motion: grid scrolls at tempo, sun pulses with the kick, stars twinkle, moons dr
 ## Publishing on The Firmware Hub (at 1.0)
 Rules: https://thefirmwarehub.com (the maker's guide). Checklist:
 - [x] Open source, `LICENSE` (GPL-3.0) in the repo root.
-- [x] Own identity: `FM-1_37326` (check it at https://thefirmwarehub.com/submit/#check before submitting).
+- [x] Own identity: `FM-1_586243` from 1.0.1 (the hub found `FM-1_37326` not ours alone); check it at https://thefirmwarehub.com/submit/#check.
 - [x] The update loader is in the package (fm1-base builds it in).
 - [ ] A GitHub **release** with `dream-X.Y.fwsc` attached: Junaid runs `./sync.sh release 1.0` (this repo's automation can't make releases). A 0.x version is tagged beta.
 - [x] Tested on a real FM-1 (Junaid: from stock V15, from another firmware, another firmware again; both flash chips): installed from stock V15 and from another firmware, and another firmware installs again from D.R.E.A.M. README says it doesn't read other firmwares' projects or samples.

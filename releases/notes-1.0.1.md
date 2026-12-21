@@ -1,4 +1,4 @@
-D.R.E.A.M 1.0.1 fixes a bug in 1.0: DREAM could roll an empty drum pattern (about one roll in four in the DREAM mood), and the NIGHT mood picked the wrong grooves. Please update.
+D.R.E.A.M 1.0.1 fixes a bug in 1.0: DREAM could roll an empty drum pattern (about one roll in four in the DREAM mood), and the NIGHT mood picked the wrong grooves. It also gets an identity of its own (`FM-1_586243…`; 1.0's was shared with another firmware). Please update.
 
 **Install:** download `dream-1.0.1.fwsc` below and install it with the FM-1 updater, as any firmware.
 

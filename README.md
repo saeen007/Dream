@@ -28,7 +28,7 @@ Download `dream-X.Y.fwsc` from the [latest release](https://github.com/saeen007/
 - Tested on FM-1 units with both flash chips (Puya P25Q80 and UC25HQ80).
 - Installs from the stock V15 firmware and from other firmwares; the update loader is in the package, so other firmwares install again from D.R.E.A.M.
 - D.R.E.A.M keeps its songs in its own part of the flash. It doesn't read other firmwares' projects or samples.
-- Firmware identity: `FM-1_37326…`.
+- Firmware identity: `FM-1_586243…` (1.0 was `FM-1_37326…`).
 
 ## Build
 D.R.E.A.M builds on [fm1-base](https://github.com/charlesvestal/fm1-base). Use a **current** fm1-base: older ones can't save on newer FM-1 units (UC25HQ80 flash).

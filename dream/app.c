@@ -1036,7 +1036,7 @@ static void draw_sys(void)
     uint32_t cpu = plat_cpu_pct();
     for (int k = 0; k < 4; k++) val[k][0] = 0;
     cat(val[0], set.scan ? "ON" : "OFF"); cat(val[1], FPS_NAME[set.fps]); cat(val[2], "-"); cat(val[3], "-");
-    t[0] = 0; cat(t, "V" DREAM_VERSION "  .  FM-1_37326");
+    t[0] = 0; cat(t, "V" DREAM_VERSION "  .  FM-1_586243");
     for (S0 = 0; S0 < 240; S0 += SH) {
         cv_begin(SW, SH, C_BLACK);
         cv_oy = -S0; cv_y0 = 0; cv_y1 = SH;
