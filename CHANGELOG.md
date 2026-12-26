@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.0-dev (branch v2-lanes): the lanes
+- Layer 1, the lane core: six lanes (CHORD, PAD, BASS, ARP, LEAD, DRUM). HOME is the lanes: a row each, its rhythm and its bar with the playhead, mute and solo. SELECT picks a lane; the keys play it; SEQ / ENV / ARP open its NOTES / SOUND / MIX.
+- The CHORD lane has its own sound: FM stabs and comping (DX RHODES, GLASS EP, SOFT BRASS...) in a rhythm (HOLD, HALVES, QUARTERS, OFFBEATS, SYNCOPATED, PUSHES), four notes at most, its own sends.
+- MIX: each lane's level, pan, delay and reverb sends, and rhythm (PRESET). Pans are new.
+- Solo (SEL + white keys 9-14); mutes on SEL + white keys 1-6, in lane order; scenes on SEL + black keys 1-4.
+- OCT- / OCT+: the keys' octave. The keyboard lights the scale and the chord playing for every melodic lane.
+- DREAM (the generator) is gone; REC is kept for recording (layer 2).
+- Sound lab 1: the pad band-limited, drifting and stereo; the reverb at the full rate with eight lines, diffusion and movement.
+- Songs are version 3 (the CHORD lane, the pans); version 1 and 2 songs load, with the CHORD lane silent.
+
 ## 1.0.1
 - A new firmware identity: `FM-1_586243…` (1.0 was `FM-1_37326…`, which another firmware uses too). Nothing changes on the FM-1; installing 1.0.1 over 1.0 works as any update.
 - Fixed: DREAM could roll an empty drum pattern (about one roll in four in the DREAM mood), and NIGHT picked the wrong grooves; 1.0's new grooves had shifted the list DREAM picks from. The grooves now go by name, and a test rolls each mood 100 times.

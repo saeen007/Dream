@@ -1,0 +1,123 @@
+# D.R.E.A.M 2, the lane core: SELECT picks a lane, the keys play it, OCT moves them, a held note lets go on its own
+# lane, the CHORD lane's stabs, mute and solo, the MIX page
+wait 400
+tap SEL
+wait 300
+expect stage 1
+expect lanesel 4
+shot lanes_home.png
+key 7 down
+wait 60
+expect lnote 72
+tap OCT+
+wait 30
+expect koct 1
+turn SELECT -4
+wait 50
+expect lanesel 0
+key 7 up
+wait 1500
+expect lnote -1
+key 7 down
+key 11 down
+key 14 down
+wait 100
+expect chordv 3
+key 7 up
+key 11 up
+key 14 up
+tap OCT-
+wait 30
+expect koct 0
+turn SELECT 1
+wait 50
+expect lanesel 1
+key 0 down
+key 4 down
+key 7 down
+wait 300
+expect padv 3
+key 0 up
+key 4 up
+key 7 up
+wait 3000
+expect padv 0
+turn SELECT 4
+wait 50
+expect lanesel 5
+key 0 down
+wait 30
+key 0 up
+wait 50
+turn SELECT -5
+wait 50
+tap PLAY
+wav lanes.wav
+wait 2000
+expect chordv 4
+shot lanes_playing.png
+press SEL
+key 0 down
+wait 30
+key 0 up
+release SEL
+wait 1200
+expect mutes 32
+expect chordv 0
+press SEL
+key 0 down
+wait 30
+key 0 up
+key 14 down
+wait 30
+key 14 up
+release SEL
+wait 50
+expect mutes 0
+expect solo 32
+expect amutes 31
+wait 2600
+shot lanes_solo_chord.png
+press SEL
+key 14 down
+wait 30
+key 14 up
+release SEL
+wait 50
+expect solo 0
+tap ARP
+wait 200
+expect stage 8
+turn K1 -5
+wait 50
+expect llevel 45
+turn K2 -10
+wait 50
+expect pan 22
+turn PRESET 1
+wait 50
+expect cpat 4
+shot lanes_mix.png
+turn SELECT 2
+wait 50
+expect lanesel 2
+tap ENV
+wait 200
+expect stage 4
+tap HOME
+wait 100
+turn SELECT 3
+wait 50
+expect lanesel 5
+tap SEQ
+wait 100
+expect stage 2
+tap HOME
+turn SELECT -5
+wait 50
+tap SEQ
+wait 100
+expect stage 3
+wait 2000
+wavstop
+tap PLAY

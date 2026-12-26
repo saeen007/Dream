@@ -72,7 +72,7 @@ static float step_len(uint32_t step)   /* samples in a step: a 16th, the off one
 static void step_play(uint32_t k)       /* the render: a step's hits */
 {
     if (perf_filling()) { perf_fill_step(k); return; }   /* FILL held: a roll instead */
-    if (mutes & M_DRM)
+    if (amutes & M_DRM)
         return;
     for (int s = 0; s < NDRUM; s++)
         if (pat.on[s] >> k & 1u) {

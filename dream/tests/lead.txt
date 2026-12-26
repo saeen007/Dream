@@ -28,9 +28,9 @@ wait 4000
 expect lauto 1
 press SEL
 wait 30
-key 6 down
+key 7 down
 wait 30
-key 6 up
+key 7 up
 wait 30
 release SEL
 wait 50
@@ -38,16 +38,15 @@ expect mutes 8
 wait 2700
 expect lnote -1
 press SEL
-key 6 down
+key 7 down
 wait 30
-key 6 up
+key 7 up
 release SEL
 wait 50
 expect mutes 0
 tap ENV
 wait 100
-turn SELECT 3
-wait 100
+expect stage 4
 shot lead_sound.png
 turn PRESET 1
 wait 50
@@ -58,13 +57,15 @@ expect lpatch 4
 turn K1 -6
 wait 2700
 wavstop
-tap REC
+tap ARP
 wait 200
 expect stage 8
-tap EDIT
-wait 100
+expect lanesel 4
+turn K2 4
+wait 50
+expect pan 58
 expect dirty 1
-shot lead_dream.png
+shot lead_mix.png
 tap PLAY
 wait 300
 tap HOME

@@ -3,6 +3,9 @@ wait 400
 tap SEL
 wait 100
 expect stage 1
+turn SELECT 1
+wait 50
+expect lanesel 5
 expect running 0
 tap PLAY
 wav beat.wav
@@ -39,7 +42,7 @@ wait 50
 turn K1 8
 wait 50
 expect bpm 100
-turn K4 -5
+turn K3 -5
 wait 50
 expect level 70
 wait 2000

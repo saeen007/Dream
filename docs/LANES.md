@@ -62,9 +62,22 @@ A song with 6 lanes x 4 clips is bigger than one store object (3840 B), so a son
 4 song slots x 2 objects (the 8 objects D.R.E.A.M has). Clips hold notes as events (step, note, length, velocity).
 Songs from 1.0 don't load in 2 (a different song).
 
+## Using it now (layer 1, the lane core)
+
+- **HOME** is the lanes. **SELECT** picks one; the keys play it (DRUM: the keys play the drums). **PRESET** or **ALGO**
+  changes its rhythm. K1 tempo, K2 swing, K3 the lane's level, K4 its pan.
+- **SEQ**: the lane's notes. DRUM: the drum grid; CHORD: the chord slots; ARP: the arp; PAD, BASS, LEAD: their rhythm on
+  MIX until layer 2 brings their own notes. **EDIT** on HOME does the same.
+- **ENV**: the lane's sound (DRUM: the drum grid, its sound on the knobs). **ARP**: the lane's MIX: K1 level, K2 pan,
+  K3 delay, K4 reverb, PRESET the rhythm, SELECT the next lane.
+- **SEL + white keys 1-6**: mute CHORD, PAD, BASS, ARP, LEAD, DRUM. **SEL + white keys 9-14**: solo them.
+  **SEL + black keys 1-4**: the scene (INTRO, VERSE, CHORUS, BREAK), on the next bar.
+- **OCT- / OCT+**: the keys' octave. The keys glow in the scale and brighter on the chord playing.
+- **REC** (recording) comes with layer 2. The drum kit moved to ALGO on the drum grid.
+
 ## Build order (each layer tested on the FM-1)
 
-1. **Lane core**: the six lanes' clips and playback (follow / own), HOME as the lanes, mute / solo, the sounds carried over.
+1. **Lane core** (done): the six lanes, HOME as the lanes, the CHORD lane's sound, MIX, mute / solo, the sounds carried over.
 2. **Writing notes**: live recording (quantise), the piano roll and drum grid, note length / velocity, undo.
 3. **CHORD lane**: chords with length, push and rhythm; its stab sound.
 4. **Sound lab per lane**: dreamwave presets for every engine, judged by ear (before / after clips) - the pad and reverb done.

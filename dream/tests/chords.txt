@@ -3,6 +3,9 @@ wait 400
 tap SEL
 wait 300
 expect stage 1
+turn SELECT -4
+wait 50
+expect lanesel 0
 tap PLAY
 wav loop.wav
 wait 300
@@ -26,6 +29,9 @@ tap EDIT
 tap ENV
 wait 300
 expect stage 4
+shot sound_chord.png
+turn SELECT 1
+wait 300
 shot sound_pad.png
 tap EDIT
 tap EDIT
@@ -39,6 +45,10 @@ wavstop
 tap PLAY
 wait 3000
 expect padv 0
+tap HOME
+wait 50
+turn SELECT -2
+wait 50
 tap SEQ
 wait 50
 expect stage 3

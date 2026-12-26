@@ -200,7 +200,7 @@ static void lead_step(uint32_t abs_step)
     uint32_t k = abs_step % LM_N, len = 1;
     int8_t v = lm[k];
     if (live_quiet < 1000u) live_quiet++;
-    if ((mutes & M_LED) || lheld_n > 0 || live_quiet <= NSTEP) return;
+    if ((amutes & M_LED) || lheld_n > 0 || live_quiet <= NSTEP) return;
     if (v == LM_TIE) return;
     if (v == LM_REST) { if (lv.auto_on) lead_off(); return; }
     while (len < 16u && lm[(k + len) % LM_N] == LM_TIE) len++;
@@ -235,7 +235,7 @@ static void lead_block(float *ol, float *or_, uint32_t n)
     }
     {
         static uint8_t was_run, was_muted;
-        uint8_t m = (uint8_t)((mutes & M_LED) != 0);
+        uint8_t m = (uint8_t)((amutes & M_LED) != 0);
         if ((was_run && !clk.run && lv.auto_on) || (m && !was_muted && lv.auto_on)) lead_off();   /* stopped or muted: the hook lets go */
         was_run = clk.run; was_muted = m;
     }

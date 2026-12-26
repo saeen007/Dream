@@ -2,7 +2,9 @@
 wait 400
 tap SEL
 wait 300
-tap ARP
+turn SELECT -1
+wait 50
+tap SEQ
 wait 100
 expect stage 6
 key 4 down
@@ -35,9 +37,8 @@ wait 50
 expect patch 2
 wait 2600
 tap ENV
-wait 50
-turn SELECT 2
 wait 300
+expect stage 4
 shot sound_keys.png
 wait 1000
 wavstop
