@@ -38,6 +38,7 @@ static void settings_load(void)
 #include "synth.c"
 #include "keys.c"
 #include "lead.c"
+#include "va.c"
 #include "fx.c"
 #include "lanes.c"
 #include "song.c"
@@ -167,6 +168,7 @@ void app_init(void)
     fx_init();
     keys_init();
     lead_init();
+    va_init();
     drum_defaults();
     harmony_defaults();
     for (int i = 0; i < NPV; i++)
@@ -1095,6 +1097,30 @@ static void draw_songs(void)
 
 /* ------------------------------------------------------------ the system */
 static const char *const FPS_NAME[3] = {"30", "20", "15"};
+/* the benchmark (EDIT on SYSTEM): the ANALOG engine timed here, a heavy patch (two oscillators, sub, noise, LP24,
+ * drive), in voices of a lane nobody plays (7); the fastest of 40 blocks, so the audio's interruptions don't count.
+ * bench_us10[0]: one voice, [1]: four, in tenths of a microsecond a block */
+static int32_t bench_us10[2] = {-1, -1};
+static void bench_run(void)
+{
+    static float bl[APP_BLOCK], br[APP_BLOCK];
+    static const va_patch_t bp = {{VW_SAW, 2, 30, 40, VW_SAW, 24, 58, 0, 80, 70, 40, 5, 55, 40, VF_LP24, 20, 10, 50, 60, 40,
+                                   70, 50, 30, 20, 5, 50, 80, 45, 40, 0, VD_CUT, 30, VM_POLY, 0, 0, 40, 2, 30, 30, 70}};
+    for (int t = 0; t < 2; t++) {
+        uint32_t best = 0xFFFFFFFFu;
+        int nv = t ? 4 : 1;
+        for (int i = 0; i < nv; i++) va_on(&bp, 7, 48 + i * 4, 0.8f, -1, nv);
+        for (int r = 0; r < 40; r++) {
+            uint32_t t0 = plat_ticks24(), dt;
+            va_render(&bp, 7, bl, br, APP_BLOCK);
+            dt = plat_ticks24() - t0;
+            if (dt < best) best = dt;
+        }
+        for (int i = 0; i < NVA; i++) if (va_v[i].lane == 7) va_v[i].note = -1;
+        bench_us10[t] = (int32_t)(best * 10u / PLAT_TICKS_PER_US);
+    }
+}
+
 static void draw_sys(void)
 {
     char t[48], val[4][12];
@@ -1109,7 +1135,7 @@ static void draw_sys(void)
         cv_oy = -S0; cv_y0 = 0; cv_y1 = SH;
         header(T_SYSTEM, C_CYAN, t);
         {
-            static const char *const LB[6] = {"CPU", "DROPOUTS", "CORES", "VOICES", "FLASH", "BOOTS"};
+            static const char *const LB[6] = {"CPU", "DROPOUTS", "CORES", "VOICES", "FLASH", "BENCH"};
             for (int r = 0; r < 6; r++) {
                 int32_t y = 46 + r * 24;
                 char v[40];
@@ -1129,8 +1155,13 @@ static void draw_sys(void)
                 if (r == 1) { catn(v, (int32_t)plat_xruns()); }
                 else if (r == 2) { cat(v, two_cores && plat_cpu2_on() ? "2" : "1  (THE SECOND IS OFF)"); }
                 else if (r == 3) { cat(v, "PAD "); catn(v, pad_voices()); cat(v, "  BASS "); catn(v, bv.note >= 0); cat(v, "  DRM "); catn(v, drums_on()); cat(v, "  KEY "); catn(v, keys_voices()); }
-                else if (r == 4) { cat(v, save_state > 0 ? "SAVES" : save_state < 0 ? "SAVE FAILED" : "..."); }
-                else { catn(v, (int32_t)set.boots); }
+                else if (r == 4) { cat(v, save_state > 0 ? "SAVES" : save_state < 0 ? "SAVE FAILED" : "..."); cat(v, "  BOOT "); catn(v, (int32_t)set.boots); }
+                else if (bench_us10[0] < 0) cat(v, "EDIT: TIME A VOICE");
+                else {                                            /* a voice: its microseconds a block, its share of the budget */
+                    int32_t per = bench_us10[1] / 4, pct100 = per * 1000 / (int32_t)(APP_BLOCK * 1000000u / 44100u);   /* hundredths of % */
+                    catn(v, per / 10); cat(v, "."); catn(v, per % 10); cat(v, "US=");
+                    catn(v, pct100 / 100); cat(v, "."); catn(v, pct100 / 10 % 10); catn(v, pct100 % 10); cat(v, "% A VOICE");
+                }
                 cv_text(84, y, &FONT_XS, v, r == 4 && save_state < 0 ? RGB(255, 80, 80) : C_INK);
             }
         }
@@ -1381,6 +1412,7 @@ static void input(void)
         if ((bdown >> B_EDIT & 1u) && ui.stage == ST_SEQ) { ui.page ^= 1u; app_say("EDIT", ui.page ? "SNAP DRIVE GATE PAN" : "TUNE DECAY TONE LEVEL"); }
         if (bdown >> B_HOME & 1u) { if (ui.stage == ST_HOME) intro_start(); else ui.stage = ST_HOME; }
         if (bdown >> B_GLO & 1u) ui.stage = ui.stage == ST_SYS ? ST_HOME : ST_SYS;
+        else if ((bdown >> B_EDIT & 1u) && ui.stage == ST_SYS) { bench_run(); app_say("BENCH", "DONE"); }
         if (bdown >> B_REC & 1u) {                                /* REC: on SONGS a new song; recording comes with the notes */
             if (ui.stage == ST_SONG) { song_defaults(); song_slot = ui.sslot; song_dirty = 1; app_say("NEW SONG", "SAVE TO KEEP"); }
             else app_say("REC", "SOON: RECORDING");
@@ -1650,6 +1682,7 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "chordv")) { int c = 0; for (int i = 0; i < NKV; i++) c += kv[i].note >= 0 && kv[i].lane == 1; *got = c; }
     else if (!strcmp(what, "arpv")) { int c = 0; for (int i = 0; i < NKV; i++) c += kv[i].note >= 0 && kv[i].lane == 0; *got = c; }
     else if (!strcmp(what, "pan")) *got = lane_pan[lane_sel];
+    else if (!strcmp(what, "bench")) *got = bench_us10[1] > 0;
     else if (!strcmp(what, "llevel")) *got = *lane_level(lane_sel);
     else if (!strcmp(what, "lnote")) *got = lv.note >= 0 && lv.stage < 2 ? lv.note : -1;
     else if (!strcmp(what, "lauto")) *got = lv.auto_on;

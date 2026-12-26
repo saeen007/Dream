@@ -1,0 +1,304 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * D.R.E.A.M: ANALOG, a virtual-analog synth any melodic lane can play (think Juno-106, Jupiter-8, Prophet-5).
+ * A voice: two oscillators (saw, pulse with PWM, triangle, sine, noise; every edge band-limited), osc 2 tuned by
+ * semitones and cents and hard-synced on request, a square sub an octave down, noise; a drive into a resonant filter
+ * (LP24, LP12, BP, HP) with its own ADSR, key tracking, velocity and LFO; an amp ADSR. Per lane: one LFO (sine,
+ * triangle, saw, square, sample & hold) to pitch, PWM, the filter or the amp, fading in; poly, mono or legato with
+ * glide; unison of up to 4 detuned, spread voices; analog drift; a vintage character (filter wander, a touch of
+ * noise and grit); a level. The chorus (I, II, I+II) is the lane's, after its voices.
+ * A patch is NVP bytes, each 0..its max: the pages show them four at a time, and songs keep them as they are.
+ * The work: envelopes, glide, vibrato and the filter's coefficients every VA_CR samples, ramped in between where it
+ * would click; the oscillators and the filter every sample. Included by app.c. */
+
+#define VA_CR 16                                     /* the control rate: every 16 samples */
+
+enum { VW_SAW, VW_PULSE, VW_TRI, VW_SINE, VW_NOISE, NVW };
+static const char *const VW_NAME[NVW] = {"SAW", "PULSE", "TRI", "SINE", "NOISE"};
+enum { VF_LP24, VF_LP12, VF_BP, VF_HP, NVF };
+static const char *const VF_NAME[NVF] = {"LP24", "LP12", "BP", "HP"};
+enum { VL_SINE, VL_TRI, VL_SAW, VL_SQR, VL_SH, NVL };
+static const char *const VL_NAME[NVL] = {"SINE", "TRI", "SAW", "SQUARE", "S&H"};
+enum { VD_PITCH, VD_PWM, VD_CUT, VD_AMP, NVD };
+static const char *const VD_NAME[NVD] = {"PITCH", "PWM", "FILTER", "AMP"};
+enum { VM_POLY, VM_MONO, VM_LEGATO, NVM };
+static const char *const VM_NAME[NVM] = {"POLY", "MONO", "LEGATO"};
+static const char *const VC_NAME[4] = {"OFF", "I", "II", "I+II"};
+static const char *const ONOFF_NAME[2] = {"OFF", "ON"};
+
+enum {
+    VP_W1, VP_OCT1, VP_PW, VP_PWM,                   /* OSC 1 */
+    VP_W2, VP_SEMI2, VP_FINE2, VP_SYNC,              /* OSC 2 */
+    VP_MIX1, VP_MIX2, VP_SUB, VP_NOISE,              /* MIX */
+    VP_CUT, VP_RES, VP_FTYPE, VP_DRIVE,              /* FILTER */
+    VP_FA, VP_FD, VP_FS, VP_FR,                      /* FILTER ENV */
+    VP_FENV, VP_KTRK, VP_FVEL, VP_FLFO,              /* FILTER MOD */
+    VP_AA, VP_AD, VP_AS, VP_AR,                      /* AMP */
+    VP_LRATE, VP_LSHAPE, VP_LDEST, VP_LFADE,         /* LFO */
+    VP_MODE, VP_GLIDE, VP_UNI, VP_UNIDET,            /* VOICE */
+    VP_CHORUS, VP_DRIFT, VP_VINT, VP_LEVEL,          /* COLOUR */
+    NVP
+};
+#define NVPAGE (NVP / 4)
+static const char *const VPAGE_NAME[NVPAGE] = {"OSC 1", "OSC 2", "MIX", "FILTER", "FILTER ENV", "FILTER MOD", "AMP",
+                                               "LFO", "VOICE", "COLOUR"};
+
+/* each control: its name, its largest value, its value names (none: a number), how it shows (0 plain, 1 centred:
+ * the middle is 0, 2 octaves -2..+2, 3 semitones -24..+24, 4 unison 1..4) */
+typedef struct { const char *name; uint8_t max; const char *const *labels; uint8_t show; } vparam_t;
+static const vparam_t VP[NVP] = {
+    {"WAVE", NVW - 1, VW_NAME, 0}, {"OCTAVE", 4, 0, 2}, {"WIDTH", 100, 0, 0}, {"PWM", 100, 0, 0},
+    {"WAVE", NVW - 1, VW_NAME, 0}, {"SEMI", 48, 0, 3}, {"FINE", 100, 0, 1}, {"SYNC", 1, ONOFF_NAME, 0},
+    {"OSC 1", 100, 0, 0}, {"OSC 2", 100, 0, 0}, {"SUB", 100, 0, 0}, {"NOISE", 100, 0, 0},
+    {"CUTOFF", 100, 0, 0}, {"RESO", 100, 0, 0}, {"TYPE", NVF - 1, VF_NAME, 0}, {"DRIVE", 100, 0, 0},
+    {"ATTACK", 100, 0, 0}, {"DECAY", 100, 0, 0}, {"SUSTAIN", 100, 0, 0}, {"RELEASE", 100, 0, 0},
+    {"ENV", 100, 0, 1}, {"KEY", 100, 0, 0}, {"VELO", 100, 0, 0}, {"LFO", 100, 0, 0},
+    {"ATTACK", 100, 0, 0}, {"DECAY", 100, 0, 0}, {"SUSTAIN", 100, 0, 0}, {"RELEASE", 100, 0, 0},
+    {"RATE", 100, 0, 0}, {"SHAPE", NVL - 1, VL_NAME, 0}, {"TO", NVD - 1, VD_NAME, 0}, {"FADE", 100, 0, 0},
+    {"MODE", NVM - 1, VM_NAME, 0}, {"GLIDE", 100, 0, 0}, {"UNISON", 3, 0, 4}, {"SPREAD", 100, 0, 0},
+    {"CHORUS", 3, VC_NAME, 0}, {"DRIFT", 100, 0, 0}, {"VINTAGE", 100, 0, 0}, {"LEVEL", 100, 0, 0},
+};
+typedef struct { uint8_t p[NVP]; } va_patch_t;
+
+/* an envelope time from a control: 1 ms .. 10 s, most of the knob below a second */
+static float va_time(uint8_t v) { return 0.001f * fm_exp2f((float)v * 0.1329f); }
+
+/* ---------------------------------------------------------------- voices */
+#define NVA 16                                       /* every lane's voices, together */
+typedef struct {
+    float ph1, ph2, phs, inc, inc_to;                /* the phases (0..1), the pitch now and where a glide goes */
+    float det;                                       /* its unison / drift detune (x the pitch) */
+    float wan, wan_to;                               /* its slow wander */
+    float s1a, s2a, s1b, s2b;                        /* the filter: two stages */
+    float aenv, fenv, vel, gl, gr, cutv;             /* the amp; the filter env; velocity; pan; vintage's offset */
+    uint8_t ast, fst;                                /* 0 attack, 1 decay, 2 sustain, 3 release, 4 done */
+    int8_t note;                                     /* -1 free */
+    uint8_t lane, held;
+    int32_t gate;                                    /* samples until it lets go (<0: held) */
+    uint32_t age, rng;
+    float lfade;                                     /* the LFO fading in, 0..1 */
+} vav_t;
+static vav_t va_v[NVA];
+static uint32_t va_age;
+static struct { float ph, sh, pwph; } va_lfo[8];    /* a lane's LFO, and its PWM sweep (0.6 Hz, Juno-style) */
+
+static void va_init(void)
+{
+    for (int i = 0; i < NVA; i++) { va_v[i].note = -1; va_v[i].rng = 0x9E3779B9u * (uint32_t)(i + 1); }
+}
+
+static inline float va_rand(uint32_t *r) { *r = *r * 1664525u + 1013904223u; return (float)(int32_t)*r * (1.0f / 2147483648.0f); }
+
+static inline float va_blep(float t, float dt)
+{
+    if (t < dt) { t /= dt; return t + t - t * t - 1.0f; }
+    if (t > 1.0f - dt) { t = (t - 1.0f) / dt; return t * t + t + t + 1.0f; }
+    return 0.0f;
+}
+
+/* an oscillator's sample: its wave at phase ph (0..1), stepping by dt; pw the pulse's width */
+static inline float va_osc(int w, float ph, float dt, float pw, uint32_t *rng)
+{
+    switch (w) {
+    case VW_SAW: return 2.0f * ph - 1.0f - va_blep(ph, dt);
+    case VW_PULSE: {
+        float t2 = ph - pw;
+        if (t2 < 0.0f) t2 += 1.0f;
+        return (ph < pw ? 1.0f : -1.0f) + va_blep(ph, dt) - va_blep(t2, dt);
+    }
+    case VW_TRI: return ph < 0.5f ? 4.0f * ph - 1.0f : 3.0f - 4.0f * ph;
+    case VW_SINE: return sin01(ph);
+    default: return va_rand(rng);
+    }
+}
+
+/* a free voice for a lane: a silent one, else that lane's oldest (at most max of them) */
+static vav_t *va_alloc(int lane, int max)
+{
+    vav_t *best = 0, *oldest = 0;
+    int n = 0;
+    for (int i = 0; i < NVA; i++) {
+        vav_t *v = &va_v[i];
+        if (v->note < 0) { if (!best) best = v; continue; }
+        if (v->lane != lane) continue;
+        n++;
+        if (!oldest || v->age < oldest->age) oldest = v;
+    }
+    if (n >= max && oldest) return oldest;
+    if (best) return best;
+    if (oldest) return oldest;
+    for (int i = 0; i < NVA; i++) if (!best || va_v[i].age < best->age) best = &va_v[i];   /* all busy: the oldest of all */
+    return best;
+}
+
+static float va_note_inc(int note) { return 440.0f * fm_exp2f((float)(note - 69) / 12.0f) / SR; }
+
+/* a note on a lane: vel 0..1, gate in samples (<0: held until va_off); max: the lane's voices */
+static void va_on(const va_patch_t *pt, int lane, int note, float vel, int32_t gate, int max)
+{
+    const uint8_t *p = pt->p;
+    int uni = 1 + p[VP_UNI], mode = p[VP_MODE];
+    float to = va_note_inc(note);
+    if (mode != VM_POLY) {                           /* mono and legato: the lane's voices go to the new note */
+        int any = 0;
+        for (int i = 0; i < NVA; i++) {
+            vav_t *v = &va_v[i];
+            if (v->note < 0 || v->lane != lane) continue;
+            any = 1;
+            v->inc_to = to;
+            if (p[VP_GLIDE] < 2) v->inc = to;
+            v->note = (int8_t)note;
+            v->gate = gate;
+            v->held = 1;
+            if (mode == VM_MONO || v->ast >= 3) { v->ast = 0; v->fst = 0; v->vel = vel; }   /* mono: again from the start */
+        }
+        if (any) return;
+    }
+    for (int u = 0; u < uni; u++) {
+        vav_t *v = va_alloc(lane, max);
+        float spread = uni > 1 ? ((float)u / (float)(uni - 1) * 2.0f - 1.0f) : 0.0f;
+        float pan = spread * (float)p[VP_UNIDET] / 100.0f * 0.8f;
+        float drift = va_rand(&v->rng) * (float)p[VP_DRIFT] / 100.0f * 0.0045f;
+        v->det = 1.0f + spread * (float)p[VP_UNIDET] / 100.0f * 0.018f + drift;
+        v->inc_to = to;
+        v->inc = p[VP_GLIDE] >= 2 && v->note >= 0 ? v->inc : to;
+        if (v->note < 0) { v->ph1 = va_rand(&v->rng) * 0.5f + 0.5f; v->ph2 = va_rand(&v->rng) * 0.5f + 0.5f; v->phs = 0.0f; v->aenv = 0.0f; v->fenv = 0.0f; v->s1a = v->s2a = v->s1b = v->s2b = 0.0f; }
+        v->note = (int8_t)note;
+        v->lane = (uint8_t)lane;
+        v->vel = vel;
+        v->gl = 1.0f - pan; v->gr = 1.0f + pan;
+        v->ast = 0; v->fst = 0;
+        v->gate = gate;
+        v->held = 1;
+        v->age = ++va_age;
+        v->lfade = 0.0f;
+        v->cutv = va_rand(&v->rng);                  /* vintage: each voice's filter a little off */
+    }
+}
+
+static void va_off(int lane, int note)
+{
+    for (int i = 0; i < NVA; i++) {
+        vav_t *v = &va_v[i];
+        if (v->note == note && v->lane == lane && v->ast < 3) { v->ast = 3; v->fst = 3; v->held = 0; }
+    }
+}
+static void va_lane_off(int lane)                    /* every note of a lane lets go */
+{
+    for (int i = 0; i < NVA; i++) if (va_v[i].note >= 0 && va_v[i].lane == lane && va_v[i].ast < 3) { va_v[i].ast = 3; va_v[i].fst = 3; }
+}
+static int va_voices(int lane) { int n = 0; for (int i = 0; i < NVA; i++) n += va_v[i].note >= 0 && va_v[i].lane == lane; return n; }
+
+/* a lane's voices into l[], r[] (n samples, n a multiple of VA_CR); the lane's LFO moves */
+static void va_render(const va_patch_t *pt, int lane, float *ol, float *or_, uint32_t n)
+{
+    const uint8_t *p = pt->p;
+    const int w1 = p[VP_W1], w2 = p[VP_W2], ftype = p[VP_FTYPE], sync = p[VP_SYNC], ldest = p[VP_LDEST], lshape = p[VP_LSHAPE];
+    const float o1mul = fm_exp2f((float)p[VP_OCT1] - 2.0f);
+    const float o2mul = fm_exp2f(((float)p[VP_SEMI2] - 24.0f + ((float)p[VP_FINE2] - 50.0f) / 100.0f) / 12.0f) * o1mul;
+    const float m1 = (float)p[VP_MIX1] / 100.0f, m2 = (float)p[VP_MIX2] / 100.0f, msub = (float)p[VP_SUB] / 100.0f * 0.8f;
+    const float mnoise = (float)p[VP_NOISE] / 100.0f * 0.7f;
+    const float pw0 = 0.5f - (float)p[VP_PW] / 100.0f * 0.45f, pwm = (float)p[VP_PWM] / 100.0f * 0.4f;
+    const float drive = 1.0f + (float)p[VP_DRIVE] / 100.0f * 5.0f, dnorm = 1.0f / fm_sqrtf(drive);
+    const float vint = (float)p[VP_VINT] / 100.0f;
+    const float cut0 = 30.0f * fm_exp2f((float)p[VP_CUT] / 100.0f * 9.3f);        /* 30 Hz .. 19 kHz */
+    const float res = (float)p[VP_RES] / 100.0f;
+    const float kres = ftype == VF_LP24 ? 2.0f - 1.96f * res : 2.0f - 1.94f * res;
+    const float fenv_oct = ((float)p[VP_FENV] - 50.0f) / 50.0f * 7.0f;              /* -7 .. +7 octaves */
+    const float ktrk = (float)p[VP_KTRK] / 100.0f, fvel = (float)p[VP_FVEL] / 100.0f * 3.0f;
+    const float dt = (float)VA_CR / SR;
+    const float fa = dt / va_time(p[VP_FA]), fdk = 1.0f - fm_expf(-dt * 4.0f / va_time(p[VP_FD])), fs = (float)p[VP_FS] / 100.0f;
+    const float frk = 1.0f - fm_expf(-dt * 4.0f / va_time(p[VP_FR]));
+    const float aa = dt / va_time(p[VP_AA]), adk = 1.0f - fm_expf(-dt * 4.0f / va_time(p[VP_AD])), as = (float)p[VP_AS] / 100.0f;
+    const float ark = 1.0f - fm_expf(-dt * 4.0f / va_time(p[VP_AR]));
+    const float glide = p[VP_GLIDE] < 2 ? 1.0f : 1.0f - fm_expf(-dt * 3.0f / (0.004f + (float)p[VP_GLIDE] * (float)p[VP_GLIDE] * 0.00004f));
+    const float lrate = 0.05f * fm_exp2f((float)p[VP_LRATE] / 100.0f * 8.6f);       /* 0.05 .. 20 Hz */
+    const float lamt = (float)p[VP_FLFO] / 100.0f, lfade = dt / (0.01f + (float)p[VP_LFADE] / 100.0f * 4.0f);
+    const float lvl = (float)p[VP_LEVEL] / 100.0f * 0.22f;
+    const float wan_d = (float)p[VP_DRIFT] / 100.0f * 0.0025f;
+    float lfo;
+    {   /* the lane's LFO, once a block: -1..1 */
+        float *ph = &va_lfo[lane & 7].ph;
+        *ph += lrate * (float)n / SR;
+        va_lfo[lane & 7].pwph += 0.6f * (float)n / SR;
+        if (va_lfo[lane & 7].pwph >= 1.0f) va_lfo[lane & 7].pwph -= 1.0f;
+        if (*ph >= 1.0f) {
+            *ph -= (float)(int)*ph;
+            va_lfo[lane & 7].sh = va_rand(&va_v[0].rng);
+        }
+        switch (lshape) {
+        case VL_SINE: lfo = sin01(*ph); break;
+        case VL_TRI: lfo = *ph < 0.5f ? 4.0f * *ph - 1.0f : 3.0f - 4.0f * *ph; break;
+        case VL_SAW: lfo = 1.0f - 2.0f * *ph; break;
+        case VL_SQR: lfo = *ph < 0.5f ? 1.0f : -1.0f; break;
+        default: lfo = va_lfo[lane & 7].sh; break;
+        }
+    }
+    for (int vi = 0; vi < NVA; vi++) {
+        vav_t *v = &va_v[vi];
+        float ph1, ph2, phs, s1a, s2a, s1b, s2b, a1 = 0, a2 = 0, a3 = 0, gl, gr;
+        uint32_t rng;
+        if (v->note < 0 || v->lane != lane) continue;
+        ph1 = v->ph1; ph2 = v->ph2; phs = v->phs; s1a = v->s1a; s2a = v->s2a; s1b = v->s1b; s2b = v->s2b; rng = v->rng;
+        gl = v->gl * lvl * v->vel; gr = v->gr * lvl * v->vel;
+        for (uint32_t i0 = 0; i0 < n; i0 += VA_CR) {
+            float inc1, inc2, incs, pw, aramp, a0 = v->aenv, lf, pmul = 1.0f, cut, g;
+            /* every VA_CR samples: the gate, the envelopes, the glide, the wander, the LFO, the filter's coefficients */
+            if (v->gate > 0) { v->gate -= VA_CR; if (v->gate <= 0 && v->ast < 3) { v->ast = 3; v->fst = 3; } }
+            switch (v->ast) {
+            case 0: v->aenv += aa; if (v->aenv >= 1.0f) { v->aenv = 1.0f; v->ast = 1; } break;
+            case 1: v->aenv += (as - v->aenv) * adk; if (fm_fabsf(v->aenv - as) < 0.001f) v->ast = 2; break;
+            case 2: v->aenv = as; break;
+            default: v->aenv -= v->aenv * ark; if (v->aenv < 0.0004f) { v->aenv = 0.0f; v->ast = 4; } break;
+            }
+            switch (v->fst) {
+            case 0: v->fenv += fa; if (v->fenv >= 1.0f) { v->fenv = 1.0f; v->fst = 1; } break;
+            case 1: v->fenv += (fs - v->fenv) * fdk; if (fm_fabsf(v->fenv - fs) < 0.001f) v->fst = 2; break;
+            case 2: v->fenv = fs; break;
+            default: v->fenv -= v->fenv * frk; if (v->fenv < 1e-5f) v->fenv = 0.0f; break;
+            }
+            v->inc += (v->inc_to - v->inc) * glide;
+            if ((rng >> 26) == 0u) v->wan_to = va_rand(&rng);
+            v->wan += (v->wan_to - v->wan) * 0.003f;
+            v->lfade = fm_minf(v->lfade + lfade, 1.0f);
+            lf = lfo * lamt * v->lfade;
+            if (ldest == VD_PITCH) pmul = fm_exp2f(lf * 0.5f);                    /* up to half an octave */
+            inc1 = v->inc * v->det * (1.0f + wan_d * v->wan) * pmul * o1mul;
+            inc2 = inc1 / o1mul * o2mul;
+            incs = inc1 * 0.5f;
+            pw = pw0 + pwm * (ldest == VD_PWM ? lf : sin01(va_lfo[lane & 7].pwph));
+            pw = fm_clampf(pw, 0.05f, 0.95f);
+            cut = cut0 * fm_exp2f(fenv_oct * v->fenv + ktrk * (float)(v->note - 60) / 12.0f + fvel * (v->vel - 0.7f)
+                                  + (ldest == VD_CUT ? lf * 3.0f : 0.0f) + vint * 0.25f * v->cutv);
+            cut = fm_clampf(cut, 25.0f, 18000.0f);
+            g = fm_tanf(3.14159265f * cut / SR);
+            a1 = 1.0f / (1.0f + g * (g + kres)); a2 = g * a1; a3 = g * a2;
+            aramp = (v->aenv * (ldest == VD_AMP ? 1.0f - 0.5f * (lf + lamt * v->lfade) : 1.0f) - a0) * (1.0f / VA_CR);
+            for (uint32_t i = i0; i < i0 + VA_CR; i++) {
+                float x, v1, v2, v3, y;
+                ph1 += inc1;
+                if (ph1 >= 1.0f) { ph1 -= 1.0f; if (sync) ph2 = ph1 * inc2 / inc1; }
+                ph2 += inc2; if (ph2 >= 1.0f) ph2 -= 1.0f;
+                phs += incs; if (phs >= 1.0f) phs -= 1.0f;
+                x = m1 * va_osc(w1, ph1, inc1, pw, &rng);
+                if (m2 > 0.0f) x += m2 * va_osc(w2, ph2, inc2, pw, &rng);
+                if (msub > 0.0f) { float t2 = phs + 0.5f; if (t2 >= 1.0f) t2 -= 1.0f; x += msub * ((phs < 0.5f ? 1.0f : -1.0f) + va_blep(phs, incs) - va_blep(t2, incs)); }
+                if (mnoise > 0.0f) x += mnoise * va_rand(&rng);
+                if (drive > 1.01f) x = soft(x * drive) * dnorm;
+                /* the filter (TPT state-variable): LP24 two low-passes, the resonance in the second */
+                v3 = x - s2a; v1 = a1 * s1a + a2 * v3; v2 = s2a + a2 * s1a + a3 * v3; s1a = 2.0f * v1 - s1a; s2a = 2.0f * v2 - s2a;
+                if (ftype == VF_LP24) {
+                    float u3 = v2 - s2b, u1 = a1 * s1b + a2 * u3, u2 = s2b + a2 * s1b + a3 * u3;
+                    s1b = 2.0f * u1 - s1b; s2b = 2.0f * u2 - s2b;
+                    y = u2;
+                } else y = ftype == VF_LP12 ? v2 : ftype == VF_BP ? v1 : x - kres * v1 - v2;
+                y *= a0;
+                a0 += aramp;
+                ol[i] += y * gl;
+                or_[i] += y * gr;
+            }
+        }
+        if (fm_fabsf(s1a) + fm_fabsf(s2a) + fm_fabsf(s1b) + fm_fabsf(s2b) < 1e-12f) s1a = s2a = s1b = s2b = 0.0f;   /* no denormals */
+        v->ph1 = ph1; v->ph2 = ph2; v->phs = phs; v->s1a = s1a; v->s2a = s2a; v->s1b = s1b; v->s2b = s2b; v->rng = rng;
+        if (v->ast == 4) v->note = -1;
+    }
+}
