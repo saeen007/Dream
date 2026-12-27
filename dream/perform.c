@@ -66,7 +66,7 @@ static int16_t ts_l[TS_N] PLAT_POOL, ts_r[TS_N] PLAT_POOL;
 static struct { uint32_t w; float r, v, fade, half[2]; int on, phase; } ts = {0, 0, 1, 0, {0, 0}, 0, 0};
 
 /* PUMP: the parts but the drums duck on the kicks of this block (kicks: their sample offsets) */
-static void perf_duck(float *pl, float *pr, float *bb, float *kl, float *kr, float *cl, float *cr, const uint16_t *kicks, int nk, uint32_t n)
+static void perf_duck(float *pl, float *pr, float *bl, float *br, float *kl, float *kr, float *cl, float *cr, const uint16_t *kicks, int nk, uint32_t n)
 {
     const float depth = (float)perf.pump / 100.0f * 0.85f;
     int e = 0;
@@ -76,7 +76,7 @@ static void perf_duck(float *pl, float *pr, float *bb, float *kl, float *kr, flo
         if (e < nk && kicks[e] == i) { pm.duck = 0.0f; e++; }
         pm.duck += (1.0f - pm.duck) * 0.00014f;  /* back up over ~180 ms */
         g = 1.0f - depth * (1.0f - pm.duck);
-        pl[i] *= g; pr[i] *= g; bb[i] *= g; kl[i] *= g; kr[i] *= g; cl[i] *= g; cr[i] *= g;
+        pl[i] *= g; pr[i] *= g; bl[i] *= g; br[i] *= g; kl[i] *= g; kr[i] *= g; cl[i] *= g; cr[i] *= g;
     }
 }
 

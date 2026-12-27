@@ -34,7 +34,7 @@ tap EDIT
 wait 50
 turn K1 2
 wait 50
-expect patch 2
+expect patch 3
 wait 2600
 tap ENV
 wait 300

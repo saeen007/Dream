@@ -1,16 +1,16 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * D.R.E.A.M: songs, scenes and the DREAM button.
- * A SONG is everything you hear: tempo, swing, key, the sounds, the FX, the drum kits, and four SCENES (A..D). A scene
+ * A SONG is everything you hear: tempo, swing, key, every lane's sound (its engine, both its patches) and pan, the
+ * FX, the drum kits, each scene's lead hook, and four SCENES (A..D). A scene
  * is a section: its drum pattern, its chords (each with a length and a push), the bass's and the pad's patterns, a
  * chord rhythm row (kept for later), the arp's mode and the parts muted. The engines play the scene that is "live"
  * (pat, hx, arr, arp, mutes); switching copies the live one back into its scene and the next one out, on the next bar
  * while playing. Eight songs are kept in the flash; the last one comes back at power-on.
- * DREAM rolls a song idea: key and tempo, chords, drums, bass, pad, keys and arp, each of which can be locked; a whole
- * roll writes the four scenes as intro, verse, chorus and break. Included by app.c. */
+ * Version 4 (2.0, the lanes); songs from 1.x don't open. Included by app.c. */
 
 #include <stddef.h>
 #define SONG_MAGIC 0x534F4E47u              /* "SONG" */
-#define SONG_VERSION 3u                      /* 3: the lanes (CHORD, pans); 2: the lead; 1 and 2 still load */
+#define SONG_VERSION 4u                      /* 4: the lanes with their engines and patches (2.0) */
 #define NSCENE 4
 #define NSONG 8
 typedef struct {
@@ -29,21 +29,17 @@ typedef struct {
     uint16_t version, size;
     char name[12];
     uint16_t bpm;
-    uint8_t swing, key, voicing, kit, key_patch, arp_rate, arp_oct, arp_gate, arp_base, drm_level, cur;
-    uint8_t pd[NPD], bs[NBS], ky[NKY], fxp[NFX_V1];
+    uint8_t swing, key, voicing, kit, arp_rate, arp_oct, arp_gate, arp_base, drm_level, cur;
+    uint8_t fxp[NFX];
     uint8_t drm_par[NKIT][NDRUM][NPAR];
     scene_t sc[NSCENE];
-    uint8_t rsv[16];
-    /* version 2 */
-    uint8_t lead_patch, ld[NLD], fx2[NFX - NFX_V1];
     int8_t mel[NSCENE][LM_N];                /* each scene's hook */
-    uint8_t rsv2[16];
-    /* version 3 */
-    uint8_t chord_patch, kyc[NKY], lane_pan[NLANE];
-    uint8_t rsv3[16];
+    uint8_t lane_pan[NLANE];
+    uint8_t lane_eng[NML], lane_pn[NML][NENG], lane_edited[NML][NENG];
+    va_patch_t va[NML];                      /* every melodic lane's ANALOG patch */
+    fm_patch_t fm[NML];                      /* and its FM patch */
+    uint8_t rsv[32];
 } song_t;
-#define SONG_V1_SIZE ((offsetof(song_t, lead_patch) + 3u) & ~3u)   /* (version 1 ended there, padded to 4) */
-#define SONG_V2_SIZE ((offsetof(song_t, chord_patch) + 3u) & ~3u)  /* (version 2) */
 _Static_assert(sizeof(song_t) <= PLAT_STORE_MAX, "a song must fit one store object");
 
 static song_t song;                          /* the song: the live scene is in the engines, the others here */
@@ -103,37 +99,30 @@ static void song_capture(void)
     scene_store(scene_cur);
     song.magic = SONG_MAGIC; song.version = SONG_VERSION; song.size = sizeof song;
     song.bpm = tempo.bpm; song.swing = tempo.swing; song.key = hx.key; song.voicing = hx.voicing; song.kit = drm.kit;
-    song.key_patch = key_patch; song.arp_rate = arp.rate; song.arp_oct = arp.oct; song.arp_gate = arp.gate;
+    song.arp_rate = arp.rate; song.arp_oct = arp.oct; song.arp_gate = arp.gate;
     song.arp_base = arp.base; song.drm_level = drm.level; song.cur = (uint8_t)scene_cur;
-    for (int i = 0; i < NPD; i++) song.pd[i] = pd[i];
-    for (int i = 0; i < NBS; i++) song.bs[i] = bs[i];
-    for (int i = 0; i < NKY; i++) song.ky[i] = ky[i];
-    for (int i = 0; i < NFX_V1; i++) song.fxp[i] = fxp[i];
-    for (int i = NFX_V1; i < NFX; i++) song.fx2[i - NFX_V1] = fxp[i];
-    song.lead_patch = lead_patch;
-    song.chord_patch = chord_patch;
-    for (int i = 0; i < NKY; i++) song.kyc[i] = kyc[i];
+    for (int i = 0; i < NFX; i++) song.fxp[i] = fxp[i];
     for (int i = 0; i < NLANE; i++) song.lane_pan[i] = lane_pan[i];
-    for (int i = 0; i < NLD; i++) song.ld[i] = ld[i];
+    for (int l = 0; l < NML; l++) {
+        song.lane_eng[l] = lane_eng[l]; for (int e = 0; e < NENG; e++) { song.lane_pn[l][e] = lane_pn[l][e]; song.lane_edited[l][e] = lane_edited[l][e]; }
+        song.va[l] = lane_va[l]; song.fm[l] = lane_fm[l];
+    }
     for (int k = 0; k < NKIT; k++) for (int s = 0; s < NDRUM; s++) for (int p = 0; p < NPAR; p++) song.drm_par[k][s][p] = drm.par[k][s][p];
 }
 static void song_apply(void)
 {
     tempo.bpm = (uint16_t)clamp(song.bpm, 60, 160); tempo.swing = (uint8_t)clamp(song.swing, 0, 60);
     hx.key = song.key % 12u; hx.voicing = song.voicing % NVOICING; drm.kit = song.kit % NKIT;
-    key_patch = song.key_patch % NKP; arp.rate = song.arp_rate % NAR; arp.oct = (uint8_t)clamp(song.arp_oct, 1, 3);
+    arp.rate = song.arp_rate % NAR; arp.oct = (uint8_t)clamp(song.arp_oct, 1, 3);
     arp.gate = (uint8_t)clamp(song.arp_gate, 5, 100); arp.base = (uint8_t)clamp(song.arp_base, 36, 84);
     drm.level = (uint8_t)clamp(song.drm_level, 0, 100);
-    for (int i = 0; i < NPD; i++) pd[i] = (uint8_t)clamp(song.pd[i], 0, 100);
-    for (int i = 0; i < NBS; i++) bs[i] = (uint8_t)clamp(song.bs[i], 0, 100);
-    for (int i = 0; i < NKY; i++) ky[i] = (uint8_t)clamp(song.ky[i], 0, 100);
-    for (int i = 0; i < NFX_V1; i++) fxp[i] = (uint8_t)clamp(song.fxp[i], 0, 100);
-    for (int i = NFX_V1; i < NFX; i++) fxp[i] = (uint8_t)clamp(song.fx2[i - NFX_V1], 0, 100);
-    lead_patch = song.lead_patch % NLP;
-    chord_patch = song.chord_patch % NKP;
-    for (int i = 0; i < NKY; i++) kyc[i] = (uint8_t)clamp(song.kyc[i], 0, 100);
+    for (int i = 0; i < NFX; i++) fxp[i] = (uint8_t)clamp(song.fxp[i], 0, 100);
     for (int i = 0; i < NLANE; i++) lane_pan[i] = (uint8_t)clamp(song.lane_pan[i], 0, 100);
-    for (int i = 0; i < NLD; i++) ld[i] = (uint8_t)clamp(song.ld[i], 0, 100);
+    for (int l = 0; l < NML; l++) {           /* each lane's sound, every control within its range */
+        lane_eng[l] = song.lane_eng[l] % NENG; for (int e = 0; e < NENG; e++) { lane_pn[l][e] = song.lane_pn[l][e]; lane_edited[l][e] = song.lane_edited[l][e] & 1u; }
+        for (int i = 0; i < NVP; i++) lane_va[l].p[i] = (uint8_t)clamp(song.va[l].p[i], 0, VP[i].max);
+        for (int i = 0; i < NFP; i++) lane_fm[l].p[i] = (uint8_t)clamp(song.fm[l].p[i], 0, FPD[i].max);
+    }
     for (int k = 0; k < NKIT; k++) for (int s = 0; s < NDRUM; s++) for (int p = 0; p < NPAR; p++) drm.par[k][s][p] = (uint8_t)clamp(song.drm_par[k][s][p], 0, 100);
     scene_next = -1;
     scene_load(song.cur % NSCENE);
@@ -149,6 +138,7 @@ static void song_defaults(void)
     const char nm[] = "NEW SONG";
     scene_cur = 0;
     mutes = 0;
+    lanes_sound_defaults();
     song_capture();
     for (int i = 0; i < NSCENE; i++) { song.sc[i] = song.sc[0]; song.sc[i].mutes = M[i]; }
     lw_rng = 0x2545F491u;                    /* the same hook every time */
@@ -162,10 +152,7 @@ static void song_defaults(void)
 
 static int song_ok(const song_t *s, int n)
 {
-    if (s->magic != SONG_MAGIC) return 0;
-    if (s->version == SONG_VERSION) return s->size == sizeof(song_t) && n == (int)sizeof(song_t);
-    if (s->version == 2u) return s->size == SONG_V2_SIZE && n == (int)SONG_V2_SIZE;
-    return s->version == 1u && s->size == SONG_V1_SIZE && n == (int)SONG_V1_SIZE;
+    return s->magic == SONG_MAGIC && s->version == SONG_VERSION && s->size == sizeof(song_t) && n == (int)sizeof(song_t);
 }
 
 static int song_save(int slot)               /* the main loop: 0 saved */
@@ -180,41 +167,21 @@ static int song_save(int slot)               /* the main loop: 0 saved */
 }
 
 static song_t song_tmp;
-static int song_load(int slot)               /* 0 loaded; else the slot is empty or not a song */
+static int song_load(int slot)               /* 0 loaded; else the slot is empty, not a song, or a 1.x song */
 {
-    int n = plat_store_load(OBJ_SONG0 + (uint32_t)slot, &song_tmp, sizeof song_tmp), v1;
+    int n = plat_store_load(OBJ_SONG0 + (uint32_t)slot, &song_tmp, sizeof song_tmp);
     if (n < 8 || !song_ok(&song_tmp, n))
         return -1;
-    v1 = song_tmp.version == 1u;
-    if (v1) {                                /* a version-1 song: the lead's defaults, and a hook from its chords */
-        song_tmp.lead_patch = 0;
-        for (int i = 0; i < NLD; i++) song_tmp.ld[i] = (uint8_t)(i == LD_LEVEL ? 60 : i == LD_GLIDE ? 30 : 50);
-        song_tmp.fx2[0] = 30; song_tmp.fx2[1] = 40; song_tmp.fx2[2] = song_tmp.fx2[3] = 0;
-        for (int i = 0; i < NSCENE; i++) for (int k = 0; k < LM_N; k++) song_tmp.mel[i][k] = LM_REST;
-        song_tmp.sc[0].mutes |= M_LED;       /* (bit 8 was the KEYS: the intro stays without the lead) */
-    }
-    if (song_tmp.version < 3u) {             /* before the lanes: the CHORD lane's defaults, silent (as it was) */
-        song_tmp.chord_patch = 0;
-        for (int i = 0; i < NKY; i++) song_tmp.kyc[i] = kyc_default[i];
-        for (int i = 0; i < NLANE; i++) song_tmp.lane_pan[i] = lane_pan_default[i];
-        for (int i = 0; i < NSCENE; i++) { song_tmp.sc[i].mutes |= M_CHD; song_tmp.sc[i].cpat = 3; }
-        for (unsigned i = 0; i < sizeof song_tmp.rsv3; i++) song_tmp.rsv3[i] = 0;
-    }
     song = song_tmp;
     song_apply();
-    if (v1) {
-        lw_rng = 0x2545F491u;
-        lead_scenes(45);
-        scene_load(song.cur % NSCENE);
-    }
     song_slot = (uint8_t)slot;
     song_dirty = 0;
     return 0;
 }
 
-static int song_exists(int slot)
+static int song_exists(int slot)              /* a song of this version there */
 {
-    return plat_store_head(OBJ_SONG0 + (uint32_t)slot, &song_tmp, 8) == 8 && song_tmp.magic == SONG_MAGIC;
+    return plat_store_head(OBJ_SONG0 + (uint32_t)slot, &song_tmp, 8) == 8 && song_tmp.magic == SONG_MAGIC && song_tmp.version == SONG_VERSION;
 }
 
 /* a hook for each scene (the live one's chords): the intro and verse thinner, the chorus whole, the break just its

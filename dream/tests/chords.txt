@@ -43,7 +43,7 @@ shot sound_bass.png
 wait 4000
 wavstop
 tap PLAY
-wait 3000
+wait 5000
 expect padv 0
 tap HOME
 wait 50
@@ -58,5 +58,5 @@ expect padv 4
 expect slot_root 2
 shot chords_audition.png
 key 9 up
-wait 3000
+wait 5000
 expect padv 0

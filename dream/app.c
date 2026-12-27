@@ -34,11 +34,12 @@ static void settings_load(void)
 #include "pad.c"
 #include "drums.c"
 #include "seq.c"
+#include "events.c"
 #include "harmony.c"
 #include "synth.c"
+#include "va.c"
 #include "keys.c"
 #include "lead.c"
-#include "va.c"
 #include "fx.c"
 #include "lanes.c"
 #include "song.c"
@@ -46,16 +47,15 @@ static void settings_load(void)
 #include "scene.c"
 
 /* =================================================================== sound === */
-/* Two cores: the first works out where this block's steps fall, hands the drums to the second core (which plays the
- * steps on their samples), renders the pad meanwhile, then waits and mixes. With one core it does both itself. */
+/* The first core works out this block's steps and every lane's notes (events.c), then hands the second core the
+ * drums and three lanes (CHORD, ARP, LEAD), renders PAD and BASS meanwhile, waits, and mixes. With one core it does
+ * both itself. Each lane renders only on its own core, so no voice is touched by both. */
 static float gain_now;
 static float dbl[APP_BLOCK], dbr[APP_BLOCK], dbs[APP_BLOCK];   /* the drums' own buffers: only the second core's job writes them */
-static float kbl[APP_BLOCK], kbr[APP_BLOCK];     /* the ARP's (the keys engine) */
-static float cbl[APP_BLOCK], cbr[APP_BLOCK];     /* the CHORD lane's (the same engine) */
-static float scope_keys[120];
-static uint32_t scope_ki;
+static float lnb[NML][2][APP_BLOCK];                            /* each melodic lane's sound, left and right */
 static volatile uint32_t drum_job_n;
 static uint8_t two_cores;
+static const uint8_t LANES_CORE2[3] = {LN_CHORD, LN_ARP, LN_LEAD}, LANES_CORE1[2] = {LN_PAD, LN_BASS};
 
 static void drum_job(uint32_t arg)
 {
@@ -70,76 +70,58 @@ static void drum_job(uint32_t arg)
         if (at > i) { drum_render(dbl + i, dbr + i, dbs + i, at - i); i = at; }
         if (e < ev_n) step_play(ev_step[e]);
     }
-    for (uint32_t k = 0; k < n; k++)                 /* the keys: the queue's notes, then the arp's on their samples */
-        kbl[k] = kbr[k] = cbl[k] = cbr[k] = 0.0f;
-    while (kq_r != kq_w) {
-        uint8_t r = kq_r;
-        if (kq[r].on) { key_on(kq[r].note, 0.9f, -1, kq[r].lane); } else key_off(kq[r].note, kq[r].lane);
-        kq_r = (uint8_t)((r + 1u) % NKQ);
-    }
-    i = 0;
-    for (uint32_t e = 0; e <= kev_n; e++) {
-        uint32_t at = e < kev_n ? kev_at[e] : n;
-        if (at > i) { keys_render(kbl + i, kbr + i, cbl + i, cbr + i, at - i); i = at; }
-        if (e < kev_n) key_on(kev_note[e], kev_vel[e], kev_gate[e], kev_lane[e]);
-    }
-    for (uint32_t k = 0; k < n; k += 4) scope_keys[scope_ki++ % 120u] = kbl[k] + kbr[k] + cbl[k] + cbr[k];
+    for (int k = 0; k < 3; k++) lane_render(LANES_CORE2[k], lnb[LANES_CORE2[k]][0], lnb[LANES_CORE2[k]][1], n);
 }
 
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
-    static float pl[APP_BLOCK], pr[APP_BLOCK], bb[APP_BLOCK], ll[APP_BLOCK], lr2[APP_BLOCK], dl[APP_BLOCK], dr[APP_BLOCK], sl[APP_BLOCK], sr[APP_BLOCK], rv[APP_BLOCK];
+    static float pl[APP_BLOCK], pr[APP_BLOCK], dl[APP_BLOCK], dr[APP_BLOCK], sl[APP_BLOCK], sr[APP_BLOCK], rv[APP_BLOCK];
     float gain = (float)master_q12 / 4096.0f * 8000000.0f;
-    const float pad_d = (float)fxp[FX_PAD_D] / 100.0f, pad_r = (float)fxp[FX_PAD_R] / 100.0f;
     const float drm_d = (float)fxp[FX_DRM_D] / 100.0f, drm_r = (float)fxp[FX_DRM_R] / 100.0f;
-    const float bas_d = (float)fxp[FX_BAS_D] / 100.0f, bas_r = (float)fxp[FX_BAS_R] / 100.0f;
-    const float key_d = (float)fxp[FX_KEY_D] / 100.0f, key_r = (float)fxp[FX_KEY_R] / 100.0f;
-    const float led_d = (float)fxp[FX_LED_D] / 100.0f, led_r = (float)fxp[FX_LED_R] / 100.0f;
-    const float chd_d = (float)fxp[FX_CHD_D] / 100.0f, chd_r = (float)fxp[FX_CHD_R] / 100.0f;
-    float pg[NLANE][2];
+    float pg[NLANE][2], sd[NML], sv[NML];
     int on2;
     amutes = (uint8_t)(mutes | (solo ? (uint8_t)(~solo & M_ALL) : 0u));
-    for (int l = 0; l < NLANE; l++) {                /* each lane's pan: its left and right gains */
+    for (int l = 0; l < NLANE; l++) {                /* each lane's pan: its left and right gains; its sends */
         float p = ((float)lane_pan[l] - 50.0f) / 50.0f;
         pg[l][0] = p > 0.0f ? 1.0f - p : 1.0f;
         pg[l][1] = p < 0.0f ? 1.0f + p : 1.0f;
+        if (l < NML) { sd[l] = (float)*lane_send(l, 0) / 100.0f; sv[l] = (float)*lane_send(l, 1) / 100.0f; }
     }
     if (n > APP_BLOCK)
         n = APP_BLOCK;
     clk_block(n);
-    arp_block();                                     /* the arp's notes for this block, before the second core starts */
+    lev_n = 0;                                       /* this block's notes, every lane: */
+    lev_live();                                      /* the keys you play */
+    follow_block();                                  /* PAD and BASS following the chords */
+    arp_block();                                     /* the ARP, and the CHORD lane's stabs */
+    lead_block();                                    /* the LEAD's hook */
     drum_job_n = n;
     plat_cpu2_sync();
     on2 = two_cores && plat_cpu2_on() && plat_cpu2_run(drum_job, 0);
     for (uint32_t k = 0; k < n; k++)
-        pl[k] = pr[k] = bb[k] = ll[k] = lr2[k] = 0.0f;
+        pl[k] = pr[k] = 0.0f;
     pad_render(pl, pr, n);                           /* the intro's chime and bell (pad.c) */
-    synths_block(pl, pr, bb, n);                     /* the pad and the bass, the chord track */
-    lead_block(ll, lr2, n);                          /* the lead: the keyboard and the hook */
+    for (int k = 0; k < 2; k++) lane_render(LANES_CORE1[k], lnb[LANES_CORE1[k]][0], lnb[LANES_CORE1[k]][1], n);
     if (!on2 || plat_cpu2_wait() != 0)
         drum_job(0);                                 /* one core, or the second dropped it: here */
-    {   /* PUMP: the kicks of this block duck the pad, the bass and the keys */
+    {   /* PUMP: the kicks of this block duck the pad, the bass, the arp and the chords */
         uint16_t kicks[MAX_EV];
         int nk = 0;
         for (uint32_t e = 0; e < ev_n; e++)
             if ((pat.on[D_KICK] >> ev_step[e] & 1u) && !(amutes & M_DRM) && !perf.fill) kicks[nk++] = ev_at[e];
-        perf_duck(pl, pr, bb, kbl, kbr, cbl, cbr, kicks, nk, n);
+        perf_duck(lnb[LN_PAD][0], lnb[LN_PAD][1], lnb[LN_BASS][0], lnb[LN_BASS][1], lnb[LN_ARP][0], lnb[LN_ARP][1],
+                  lnb[LN_CHORD][0], lnb[LN_CHORD][1], kicks, nk, n);
     }
-    for (uint32_t k = 0; k < n; k++) {               /* the lanes' pans */
-        pl[k] *= pg[LN_PAD][0]; pr[k] *= pg[LN_PAD][1];
-        kbl[k] *= pg[LN_ARP][0]; kbr[k] *= pg[LN_ARP][1];
-        cbl[k] *= pg[LN_CHORD][0]; cbr[k] *= pg[LN_CHORD][1];
-        dbl[k] *= pg[LN_DRUM][0]; dbr[k] *= pg[LN_DRUM][1];
-        ll[k] *= pg[LN_LEAD][0]; lr2[k] *= pg[LN_LEAD][1];
-    }
-    for (uint32_t k = 0; k < n; k++) {               /* the mix, and what each part sends to the FX */
-        float bl = bb[k] * pg[LN_BASS][0], br = bb[k] * pg[LN_BASS][1];
-        dl[k] = pl[k] + bl + dbl[k] + kbl[k] + cbl[k] + ll[k];
-        dr[k] = pr[k] + br + dbr[k] + kbr[k] + cbr[k] + lr2[k];
-        sl[k] = pl[k] * pad_d + bl * bas_d + dbs[k] * drm_d + kbl[k] * key_d + cbl[k] * chd_d + ll[k] * led_d;
-        sr[k] = pr[k] * pad_d + br * bas_d + dbs[k] * drm_d + kbr[k] * key_d + cbr[k] * chd_d + lr2[k] * led_d;
-        rv[k] = 0.5f * (pl[k] + pr[k]) * pad_r + bb[k] * bas_r + dbs[k] * drm_r + 0.5f * (kbl[k] + kbr[k]) * key_r
-              + 0.5f * (cbl[k] + cbr[k]) * chd_r + ll[k] * led_r;
+    for (uint32_t k = 0; k < n; k++) {               /* the mix, and what each lane sends to the FX */
+        float l0 = pl[k] + dbl[k] * pg[LN_DRUM][0], r0 = pr[k] + dbr[k] * pg[LN_DRUM][1];
+        float s0 = dbs[k] * drm_d, s1 = s0, v0 = dbs[k] * drm_r;
+        for (int l = 0; l < NML; l++) {
+            float a = lnb[l][0][k] * pg[l][0], b = lnb[l][1][k] * pg[l][1];
+            l0 += a; r0 += b;
+            s0 += a * sd[l]; s1 += b * sd[l];
+            v0 += 0.5f * (a + b) * sv[l];
+        }
+        dl[k] = l0; dr[k] = r0; sl[k] = s0; sr[k] = s1; rv[k] = v0;
     }
     perf_rise(dl, dr, rv, n);                        /* RISE: noise into the mix and the reverb */
     fx_process(dl, dr, sl, sr, rv, n);
@@ -156,9 +138,10 @@ void app_panic(void)
     pad_panic();
     for (int s = 0; s < NDRUM; s++)
         dv[s].on = 0;
-    for (int i = 0; i < NKV; i++)
-        kv[i].note = -1;
-    lv.note = -1;
+    for (int l = 0; l < NML; l++) {
+        for (int i = 0; i < NFV; i++) kv[l][i].note = -1;
+        for (int i = 0; i < NVL; i++) va_v[l][i].note = -1;
+    }
     clk.run = 0;
 }
 
@@ -169,10 +152,9 @@ void app_init(void)
     keys_init();
     lead_init();
     va_init();
+    lanes_sound_defaults();
     drum_defaults();
     harmony_defaults();
-    for (int i = 0; i < NPV; i++)
-        pv[i].note = -1;
     groove_load(0);
     two_cores = plat_cpu2_set(1) == 0;
     save_state = 0;                      /* (a restart in the simulator keeps RAM) */
@@ -404,7 +386,7 @@ static void draw_home_panel(uint32_t now)
         cv_text(17, y + 1, &FONT_XS, LANE_NAME[l], heard ? c : RGB(90, 76, 130));
         t[0] = 0;                                                 /* under the name: its rhythm, the CHORD lane its chord */
         if (l == LN_CHORD) { chord_name(&hx.ch[chord_now], t); t[6] = 0; }
-        else if (l == LN_LEAD) cat(t, LP[lead_patch].name);
+        else if (l == LN_LEAD) cat(t, lane_preset_name(LN_LEAD));
         else if (l == LN_PAD) cat(t, RPAT[arr.rpat % NRPAT].tag);
         else if (l == LN_BASS) cat(t, BPAT[arr.bpat % NBPAT].tag);
         else if (l == LN_ARP) cat(t, AM_NAME[arp.mode % NAM]);
@@ -648,10 +630,10 @@ static void chord_knobs(const char **nm, int32_t *pos, char val[4][12])
         cat(val[2], VOICING_NAME[hx.voicing]); pos[2] = hx.voicing * 50;
         cat(val[3], NOTE_NAME[hx.key]); pos[3] = hx.key * 100 / 11;
     } else {
-        nm[0] = "BASS"; nm[1] = "PAD"; nm[2] = "PUMP"; nm[3] = "LENGTH";
+        nm[0] = "BASS"; nm[1] = "PAD"; nm[2] = "STABS"; nm[3] = "LENGTH";
         cat(val[0], BPAT[arr.bpat].tag); pos[0] = arr.bpat * 100 / (NBPAT - 1);
         cat(val[1], RPAT[arr.rpat].tag); pos[1] = arr.rpat * 100 / (NRPAT - 1);
-        catn(val[2], pd[PD_PUMP]); pos[2] = pd[PD_PUMP];
+        cat(val[2], CPAT[cpat % NCPAT].tag); pos[2] = cpat * 100 / (NCPAT - 1);
         catn(val[3], hx.len); pos[3] = hx.len == 8 ? 100 : 0;
     }
 }
@@ -715,56 +697,70 @@ static void draw_chords(void)
 }
 
 /* ------------------------------------------------------------- the sound */
+/* a control's value as it shows: its name for it, or a number (centred, octaves, semitones, voices); and where
+ * its knob points (0..100) */
+static void ctl_text(const vparam_t *d, uint8_t v, char *out, int32_t *pos)
+{
+    out[0] = 0;
+    *pos = d->max ? v * 100 / d->max : 0;
+    if (d->labels) { cat(out, d->labels[v % (d->max + 1u)]); return; }
+    switch (d->show) {
+    case 1: if (v > 50) cat(out, "+"); catn(out, (int32_t)v - 50); break;
+    case 2: if (v > 2) cat(out, "+"); catn(out, (int32_t)v - 2); break;
+    case 3: if (v > 24) cat(out, "+"); catn(out, (int32_t)v - 24); break;
+    case 4: catn(out, (int32_t)v + 1); break;
+    default: catn(out, v);
+    }
+}
+static int lane_npage(int l) { return lane_nctl(l) / 4; }
+static int sound_lane(void) { return ENG_LANE[ui.eng % 5u]; }
+
 static void sound_knobs(const char **nm, int32_t *pos, char val[4][12])
 {
+    int l = sound_lane();
     for (int k = 0; k < 4; k++) {
-        int pi = ui.spage * 4 + k;
-        uint8_t v = ui.eng == 4 ? kyc[pi % NKY] : ui.eng == 3 ? ld[pi % NLD] : ui.eng == 2 ? ky[pi % NKY] : ui.eng ? bs[pi] : pd[pi];
-        nm[k] = ui.eng == 4 || ui.eng == 2 ? KY_NAME[pi % NKY] : ui.eng == 3 ? LD_NAME[pi % NLD] : ui.eng ? BS_NAME[pi] : PD_NAME[pi];
-        val[k][0] = 0;
-        if (ui.eng == 0 && pi == PD_CHORUS) { cat(val[k], CHORUS_NAME[v & 3]); pos[k] = (v & 3) * 33; }
-        else if (ui.eng == 1 && pi == BS_OCT) { catn(val[k], (int32_t)v - 1); pos[k] = v * 50; }
-        else { catn(val[k], v); pos[k] = v; }
+        int pi = (ui.spage % lane_npage(l)) * 4 + k;
+        const vparam_t *d = lane_ctl_desc(l, pi);
+        nm[k] = d->name;
+        ctl_text(d, *lane_ctl(l, pi), val[k], &pos[k]);
     }
 }
 
+/* the SOUND page: one lane's sound, either engine; the scope above, the amp envelope as a ridge below */
 static void draw_sound(void)
 {
     static const stop_t RIDGE_SKY[] = {{0, 11, 16, 51}, {256, 75, 22, 112}};
+    static const uint8_t TITLE[5] = {T_PAD, T_BASS, T_ARP, T_LEAD, T_CHORDS};
     char t[48], val[4][12];
     const char *nm[4];
     int32_t pos[4];
-    static const char *const ENG_NAME[5] = {"PAD", "BASS", "ARP", "LEAD", "CHORD"};
-    const uint8_t *p = ui.eng == 1 ? bs : pd;
-    uint16_t ec = LANE_COL[ENG_LANE[ui.eng % 5u]];
-    /* the envelope as a ridge: attack, decay to sustain, release (in screen x) */
-    float a = (float)p[ui.eng ? BS_ATK : PD_ATK], d = (float)p[ui.eng ? BS_DEC : PD_DEC], su = (float)p[ui.eng ? BS_SUS : PD_SUS],
-          re = (float)p[ui.eng ? BS_REL : PD_REL];
-    if (ui.eng == 2 || ui.eng == 4) { const uint8_t *kc = ui.eng == 4 ? kyc : ky; a = (float)kc[KY_ATK]; d = (float)kc[KY_DECAY]; su = 0.0f; re = (float)kc[KY_REL]; }
-    if (ui.eng == 3) { a = (float)ld[LD_ATK] * 0.6f; d = 40.0f; su = LP[lead_patch].s * 100.0f; re = LP[lead_patch].r * 100.0f; }
+    int l = sound_lane(), fm = lane_eng[l] == E_FM, pg = ui.spage % lane_npage(l);
+    uint16_t ec = LANE_COL[l];
+    float a, d, su, re;
+    if (fm) { const uint8_t *p = lane_fm[l].p; a = p[FP_ATK]; d = p[FP_D1]; su = p[FP_S1]; re = p[FP_REL]; }
+    else { const uint8_t *p = lane_va[l].p; a = p[VP_AA]; d = p[VP_AD]; su = p[VP_AS]; re = p[VP_AR]; }
     float x1 = 14.0f + a * 0.6f, x2 = x1 + 10.0f + d * 0.5f, x3 = x2 + 40.0f, x4 = fm_minf(x3 + 10.0f + re * 0.9f, 226.0f);
     float ytop = 132.0f, ybot = 188.0f, ys = ybot - (ybot - ytop) * su / 100.0f;
     sound_knobs(nm, pos, val);
     t[0] = 0;
-    if (ui.eng == 2 || ui.eng == 4) { cat(t, KP[ui.eng == 4 ? chord_patch : key_patch].name); cat(t, ui.spage ? "  .  2/2" : "  .  1/2"); }
-    else if (ui.eng == 3) { cat(t, LP[lead_patch].name); cat(t, ui.spage ? "  .  2/2" : "  .  1/2"); }
-    else { cat(t, PAGE_NAME[ui.spage]); cat(t, "  .  SELECT: "); cat(t, ENG_NAME[(ui.eng + 1) % 5]); }
+    cat(t, fm ? "FM " : "AN "); cat(t, lane_preset_name(l)); if (LEDIT(l)) cat(t, "*");
+    cat(t, "  .  "); cat(t, lane_page_name(l, pg));
     for (S0 = 0; S0 < 240; S0 += SH) {
         cv_begin(SW, SH, C_BLACK);
         cv_oy = -S0; cv_y0 = 0; cv_y1 = SH;
-        header(ui.eng == 4 ? T_CHORDS : ui.eng == 3 ? T_LEAD : ui.eng == 2 ? T_ARP : ui.eng ? T_BASS : T_PAD, ec, t);
-        if (S0 < 124) {                                           /* the scope: the engine's last sound */
-            const float *sc = ui.eng == 3 ? scope_lead : ui.eng == 2 || ui.eng == 4 ? scope_keys : ui.eng ? scope_bass : scope_pad;
-            uint32_t at = ui.eng == 2 || ui.eng == 4 ? scope_ki : ui.eng ? 110u : scope_i;
+        header(TITLE[ui.eng % 5u], ec, t);
+        if (S0 < 124) {                                           /* the scope: the lane's last sound */
+            const float *sc = lane_scope[l];
+            float pk = 0.02f, g;
             int32_t er, eg, eb;
+            for (int i = 0; i < 120; i++) pk = fm_maxf(pk, fm_fabsf(sc[i]));
+            g = 30.0f / pk;                                       /* scaled to fit, as a scope would */
             frame_rect(8, 42, 224, 76, RGB(75, 22, 112), 256);
             for (int gx = 1; gx < 8; gx++) box(8 + gx * 28, 43, 1, 74, RGB(30, 22, 56), 256);
             box(9, 80, 222, 1, RGB(46, 35, 80), 256);
             px_unpack(ec, &er, &eg, &eb);
             for (int i = 1; i < 110; i++) {
-                float v0 = sc[(at + 10u + (uint32_t)i - 1u) % 120u] * (ui.eng ? 30.0f : 90.0f);
-                float v1 = sc[(at + 10u + (uint32_t)i) % 120u] * (ui.eng ? 30.0f : 90.0f);
-                float y0 = 80.0f - fm_clampf(v0, -34.0f, 34.0f), y1 = 80.0f - fm_clampf(v1, -34.0f, 34.0f);
+                float y0 = 80.0f - fm_clampf(sc[i + 4] * g, -34.0f, 34.0f), y1 = 80.0f - fm_clampf(sc[i + 5] * g, -34.0f, 34.0f);
                 wu_line(10.0f + (float)(i - 1) * 2.0f, y0, 10.0f + (float)i * 2.0f, y1, er, eg, eb, 256);
                 wu_line(10.0f + (float)(i - 1) * 2.0f, y0 + 1.0f, 10.0f + (float)i * 2.0f, y1 + 1.0f, er, eg, eb, 70);
             }
@@ -794,7 +790,7 @@ static void draw_sound(void)
             }
             box(8, 191, 224, 1, C_PINK, 256);
         }
-        footer(nm, pos, val, ec, ui.spage, ui.eng >= 2 ? 2 : 4);
+        footer(nm, pos, val, ec, pg, lane_npage(l));
         finish_strip();
         cv_blit(0, (uint32_t)S0);
     }
@@ -813,11 +809,12 @@ static void arp_knobs(const char **nm, int32_t *pos, char val[4][12])
         catn(val[2], arp.oct); pos[2] = (arp.oct - 1) * 50;
         catn(val[3], arp.gate); pos[3] = arp.gate;
     } else {
-        nm[0] = "SOUND"; nm[1] = "LOW"; nm[2] = "BRIGHT"; nm[3] = "LEVEL";
-        catn(val[0], key_patch + 1); pos[0] = key_patch * 100 / (NKP - 1);
+        uint8_t *tone = lane_eng[LN_ARP] == E_FM ? &lane_fm[LN_ARP].p[FP_BRIGHT] : &lane_va[LN_ARP].p[VP_CUT];
+        nm[0] = "SOUND"; nm[1] = "LOW"; nm[2] = "TONE"; nm[3] = "LEVEL";
+        catn(val[0], LPN(LN_ARP) + 1); pos[0] = LPN(LN_ARP) * 100 / (lane_npreset(LN_ARP) - 1);
         cat(val[1], NOTE_NAME[arp.base % 12]); catn(val[1], arp.base / 12 - 1); pos[1] = (arp.base - 36) * 100 / 48;
-        catn(val[2], ky[KY_BRIGHT]); pos[2] = ky[KY_BRIGHT];
-        catn(val[3], ky[KY_LEVEL]); pos[3] = ky[KY_LEVEL];
+        catn(val[2], *tone); pos[2] = *tone;
+        catn(val[3], *lane_level(LN_ARP)); pos[3] = *lane_level(LN_ARP);
     }
 }
 
@@ -828,7 +825,7 @@ static void draw_arp(void)
     int32_t pos[4];
     uint32_t now_step = clk.steps;
     arp_knobs(nm, pos, val);
-    t[0] = 0; cat(t, KP[key_patch].name); cat(t, "  .  "); cat(t, AM_NAME[arp.mode]); cat(t, " "); cat(t, AR_NAME[arp.rate]);
+    t[0] = 0; cat(t, lane_preset_name(LN_ARP)); cat(t, "  .  "); cat(t, AM_NAME[arp.mode]); cat(t, " "); cat(t, AR_NAME[arp.rate]);
     if (arp_held) cat(t, "  .  HELD");
     for (S0 = 0; S0 < 240; S0 += SH) {
         cv_begin(SW, SH, C_BLACK);
@@ -1116,7 +1113,7 @@ static void bench_run(void)
             dt = plat_ticks24() - t0;
             if (dt < best) best = dt;
         }
-        for (int i = 0; i < NVA; i++) if (va_v[i].lane == 7) va_v[i].note = -1;
+        for (int i = 0; i < NVL; i++) va_v[7][i].note = -1;
         bench_us10[t] = (int32_t)(best * 10u / PLAT_TICKS_PER_US);
     }
 }
@@ -1154,7 +1151,11 @@ static void draw_sys(void)
                 }
                 if (r == 1) { catn(v, (int32_t)plat_xruns()); }
                 else if (r == 2) { cat(v, two_cores && plat_cpu2_on() ? "2" : "1  (THE SECOND IS OFF)"); }
-                else if (r == 3) { cat(v, "PAD "); catn(v, pad_voices()); cat(v, "  BASS "); catn(v, bv.note >= 0); cat(v, "  DRM "); catn(v, drums_on()); cat(v, "  KEY "); catn(v, keys_voices()); }
+                else if (r == 3) {                                /* the voices playing: each lane's, by its first letter */
+                    static const char LET[NML] = {'C', 'P', 'B', 'A', 'L'};
+                    for (int l = 0; l < NML; l++) { char c2[3] = {LET[l], 0, 0}; cat(v, c2); catn(v, lane_voices(l)); cat(v, " "); }
+                    cat(v, "D"); catn(v, drums_on());
+                }
                 else if (r == 4) { cat(v, save_state > 0 ? "SAVES" : save_state < 0 ? "SAVE FAILED" : "..."); cat(v, "  BOOT "); catn(v, (int32_t)set.boots); }
                 else if (bench_us10[0] < 0) cat(v, "EDIT: TIME A VOICE");
                 else {                                            /* a voice: its microseconds a block, its share of the budget */
@@ -1206,7 +1207,7 @@ static void knob(int e, int32_t d)
         } else {
             if (e == EN_K1) { arr.bpat = (uint8_t)clamp((int32_t)arr.bpat + st, 0, NBPAT - 1); app_say("BASS", BPAT[arr.bpat].name); }
             else if (e == EN_K2) { arr.rpat = (uint8_t)clamp((int32_t)arr.rpat + st, 0, NRPAT - 1); app_say("PAD", RPAT[arr.rpat].name); }
-            else if (e == EN_K3) { pd[PD_PUMP] = (uint8_t)clamp((int32_t)pd[PD_PUMP] + d * 2, 0, 100); catn(v, pd[PD_PUMP]); app_say("PUMP", v); }
+            else if (e == EN_K3) { cpat = (uint8_t)clamp((int32_t)cpat + st, 0, NCPAT - 1); app_say("STABS", CPAT[cpat].name); }
             else { hx.len = hx.len == 4 ? 8 : 4; if (ui.slot >= hx.len) ui.slot = 0; catn(v, hx.len); cat(v, " CHORDS"); app_say("LENGTH", v); }
         }
         return;
@@ -1252,7 +1253,7 @@ static void knob(int e, int32_t d)
         return;
     }
     if (ui.stage == ST_ARP) {                                     /* the arp and the keys' sound */
-        if (e == EN_PRESET) { key_patch = (uint8_t)clamp((int32_t)key_patch + st, 0, NKP - 1); app_say("KEYS", KP[key_patch].name); return; }
+        if (e == EN_PRESET) { lane_load_preset(LN_ARP, (LPN(LN_ARP) + lane_npreset(LN_ARP) + st) % lane_npreset(LN_ARP)); app_say("ARP", lane_preset_name(LN_ARP)); return; }
         if (e < EN_K1 || e > EN_K4) return;
         if (ui.apage == 0) {
             if (e == EN_K1) { arp.mode = (uint8_t)clamp((int32_t)arp.mode + st, 0, NAM - 1); app_say("ARP", AM_NAME[arp.mode]); }
@@ -1260,10 +1261,12 @@ static void knob(int e, int32_t d)
             else if (e == EN_K3) { arp.oct = (uint8_t)clamp((int32_t)arp.oct + st, 1, 3); catn(v, arp.oct); app_say("OCTAVES", v); }
             else { arp.gate = (uint8_t)clamp((int32_t)arp.gate + d * 2, 5, 100); catn(v, arp.gate); app_say("GATE", v); }
         } else {
-            if (e == EN_K1) { key_patch = (uint8_t)clamp((int32_t)key_patch + st, 0, NKP - 1); app_say("KEYS", KP[key_patch].name); }
+            if (e == EN_K1) { lane_load_preset(LN_ARP, clamp((int32_t)LPN(LN_ARP) + st, 0, lane_npreset(LN_ARP) - 1)); app_say("ARP", lane_preset_name(LN_ARP)); }
             else if (e == EN_K2) { arp.base = (uint8_t)clamp((int32_t)arp.base + st, 36, 84); cat(v, NOTE_NAME[arp.base % 12]); catn(v, arp.base / 12 - 1); app_say("LOW", v); }
-            else if (e == EN_K3) { ky[KY_BRIGHT] = (uint8_t)clamp((int32_t)ky[KY_BRIGHT] + d * 2, 0, 100); catn(v, ky[KY_BRIGHT]); app_say("BRIGHT", v); }
-            else { ky[KY_LEVEL] = (uint8_t)clamp((int32_t)ky[KY_LEVEL] + d * 2, 0, 100); catn(v, ky[KY_LEVEL]); app_say("LEVEL", v); }
+            else if (e == EN_K3) {                                /* its tone: FM's brightness, ANALOG's cutoff */
+                uint8_t *u = lane_eng[LN_ARP] == E_FM ? &lane_fm[LN_ARP].p[FP_BRIGHT] : &lane_va[LN_ARP].p[VP_CUT];
+                *u = (uint8_t)clamp((int32_t)*u + d * 2, 0, 100); LEDIT(LN_ARP) = 1; catn(v, *u); app_say("TONE", v);
+            } else { uint8_t *u = lane_level(LN_ARP); *u = (uint8_t)clamp((int32_t)*u + d * 2, 0, 100); LEDIT(LN_ARP) = 1; catn(v, *u); app_say("LEVEL", v); }
         }
         return;
     }
@@ -1278,36 +1281,32 @@ static void knob(int e, int32_t d)
         }
         return;
     }
-    if (ui.stage == ST_SOUND) {                                   /* the pad's or the bass's sound */
-        static const char *const EN3[5] = {"PAD", "BASS", "ARP", "LEAD", "CHORD"};
-        if (e == EN_SELECT) { ui.eng = (uint8_t)((ui.eng + 5 + st) % 5); ui.spage = 0; lane_sel = ENG_LANE[ui.eng]; app_say("SOUND", EN3[ui.eng]); return; }
-        if (e == EN_PRESET && ui.eng == 2) { key_patch = (uint8_t)clamp((int32_t)key_patch + st, 0, NKP - 1); app_say("ARP", KP[key_patch].name); return; }
-        if (e == EN_PRESET && ui.eng == 4) { chord_patch = (uint8_t)clamp((int32_t)chord_patch + st, 0, NKP - 1); app_say("CHORD", KP[chord_patch].name); return; }
-        if (e == EN_PRESET && ui.eng == 3) { lead_patch = (uint8_t)clamp((int32_t)lead_patch + st, 0, NLP - 1); app_say("LEAD", LP[lead_patch].name); return; }
+    if (ui.stage == ST_SOUND) {                                   /* a lane's sound: SELECT the page, ALGO the engine, PRESET a start */
+        int l = sound_lane(), np = lane_npage(l);
+        if (e == EN_SELECT) { ui.spage = (uint8_t)((ui.spage % np + np + st) % np); app_say("PAGE", lane_page_name(l, ui.spage)); return; }
+        if (e == EN_ALGO) {
+            lane_eng[l] = (uint8_t)((lane_eng[l] + NENG + st) % NENG);
+            ui.spage = 0;
+            fm_lane_off(l); va_lane_off(l);
+            app_say(ENG_NAME2[lane_eng[l]], lane_preset_name(l));
+            return;
+        }
+        if (e == EN_PRESET) {
+            int n = lane_npreset(l), i = LEDIT(l) && st < 0 ? LPN(l) : (LPN(l) + n + st) % n;   /* (back first undoes the edits) */
+            lane_load_preset(l, i);
+            app_say(LANE_NAME[l], lane_preset_name(l));
+            return;
+        }
         if (e < EN_K1 || e > EN_K4) return;
-        if (ui.eng == 3) {
-            int pi = (ui.spage * 4 + (e - EN_K1)) % NLD;
-            ld[pi] = (uint8_t)clamp((int32_t)ld[pi] + d * 2, 0, 100);
-            catn(v, ld[pi]);
-            app_say(LD_NAME[pi], v);
-            return;
-        }
-        if (ui.eng == 2 || ui.eng == 4) {
-            int pi = (ui.spage * 4 + (e - EN_K1)) % NKY;
-            uint8_t *kc = ui.eng == 4 ? kyc : ky;
-            kc[pi] = (uint8_t)clamp((int32_t)kc[pi] + d * 2, 0, 100);
-            catn(v, kc[pi]);
-            app_say(KY_NAME[pi], v);
-            return;
-        }
         {
-            int pi = ui.spage * 4 + (e - EN_K1);
-            uint8_t *u = ui.eng ? &bs[pi] : &pd[pi];
-            if (!ui.eng && pi == PD_CHORUS) { *u = (uint8_t)((*u + 4 + st) % 4); app_say("CHORUS", CHORUS_NAME[*u]); return; }
-            if (ui.eng && pi == BS_OCT) { *u = (uint8_t)clamp((int32_t)*u + st, 0, 2); catn(v, (int32_t)*u - 1); app_say("OCTAVE", v); return; }
-            *u = (uint8_t)clamp((int32_t)*u + d * 2, 0, 100);
-            catn(v, *u);
-            app_say(ui.eng ? BS_NAME[pi] : PD_NAME[pi], v);
+            int pi = (ui.spage % np) * 4 + (e - EN_K1);
+            const vparam_t *dsc = lane_ctl_desc(l, pi);
+            uint8_t *u = lane_ctl(l, pi);
+            int32_t pos;
+            *u = (uint8_t)clamp((int32_t)*u + (dsc->max >= 50 ? d * 2 : st), 0, dsc->max);
+            LEDIT(l) = 1;
+            ctl_text(dsc, *u, v, &pos);
+            app_say(dsc->name, v);
         }
         return;
     }
@@ -1359,13 +1358,12 @@ static void lane_key(int l, uint32_t k, int on)
     int n = 53 + (int)k + 12 * ui.koct;
     if (on) { ui.key_lane[k] = (int8_t)(l + 1); ui.key_note[k] = (int8_t)n; }
     else { if (!ui.key_lane[k]) return; l = ui.key_lane[k] - 1; n = ui.key_note[k]; ui.key_lane[k] = 0; }
-    switch (l) {
-    case LN_CHORD: keys_key(n, on, 1); break;
-    case LN_PAD: pad_key(n, on ? 1 : 0); break;
-    case LN_BASS: pad_key(n - 24, on ? 2 : 3); break;
-    case LN_ARP: if (!on || !clk.run) keys_key(n, on, 0); break;   /* playing: the arp walks the keys held instead */
-    case LN_LEAD: lead_key(n + 12, on); break;
-    default: if (on) drum_req[k % NDRUM] = 1; break;
+    switch (l) {                                     /* each lane's register: the BASS two octaves down, the LEAD one up */
+    case LN_DRUM: if (on) drum_req[k % NDRUM] = 1; break;
+    case LN_ARP: if (on && clk.run) { ui.key_lane[k] = 0; break; } lane_live(l, n, on); break;   /* playing: the arp walks the keys held */
+    case LN_BASS: lane_live(l, n - 24, on); break;
+    case LN_LEAD: lane_live(l, n + 12, on); break;
+    default: lane_live(l, n, on); break;
     }
 }
 /* a lane's notes page (SEQ, EDIT on HOME): the drums' grid, the chords, the arp; the others' rhythm on MIX for now */
@@ -1407,7 +1405,11 @@ static void input(void)
         if ((bdown >> B_EDIT & 1u) && ui.stage == ST_ARP) { ui.apage ^= 1u; app_say("EDIT", ui.apage ? "SOUND LOW BRIGHT LEVEL" : "MODE RATE OCTAVE GATE"); }
         if ((bdown >> B_EDIT & 1u) && ui.stage == ST_FX) { ui.fpage = (uint8_t)((ui.fpage + 1u) % NFXPAGE); app_say("PAGE", FX_PAGE[ui.fpage]); }
         if ((bdown >> B_EDIT & 1u) && ui.stage == ST_CHORDS) { ui.cpage ^= 1u; app_say("EDIT", ui.cpage ? "BASS PAD PUMP LENGTH" : "ROOT TYPE VOICE KEY"); }
-        if ((bdown >> B_EDIT & 1u) && ui.stage == ST_SOUND) { ui.spage = (uint8_t)((ui.spage + 1u) % (ui.eng >= 2 ? 2u : 4u)); app_say("PAGE", ui.eng >= 2 ? (ui.spage ? "2/2" : "1/2") : PAGE_NAME[ui.spage]); }
+        if ((bdown >> B_EDIT & 1u) && ui.stage == ST_SOUND) {           /* the next page (with SEL held, the one before) */
+            int l = sound_lane(), np = lane_npage(l);
+            ui.spage = (uint8_t)((ui.spage % np + (sel_held ? np - 1 : 1)) % np);
+            app_say("PAGE", lane_page_name(l, ui.spage));
+        }
         else if ((bdown >> B_EDIT & 1u) && ui.stage == ST_MIX) ui.stage = (uint8_t)lane_notes_stage(lane_sel);   /* (ST_MIX: stays) */
         if ((bdown >> B_EDIT & 1u) && ui.stage == ST_SEQ) { ui.page ^= 1u; app_say("EDIT", ui.page ? "SNAP DRIVE GATE PAN" : "TUNE DECAY TONE LEVEL"); }
         if (bdown >> B_HOME & 1u) { if (ui.stage == ST_HOME) intro_start(); else ui.stage = ST_HOME; }
@@ -1526,11 +1528,11 @@ static void input(void)
                 }
             } else if (kdown & bit) {                             /* elsewhere: the keys play a lane: the sound page's, the ARP page's, */
                 int l = ui.stage == ST_SOUND ? ENG_LANE[ui.eng % 5u] : ui.stage == ST_ARP ? LN_ARP : lane_sel;   /* else the lane's */
-                if (ui.stage == ST_SOUND && ui.eng == 2) { keys_key(53 + (int32_t)k + 12 * ui.koct, 1, 0); ui.key_lane[k] = LN_ARP + 1; ui.key_note[k] = (int8_t)(53 + (int)k + 12 * ui.koct); }
-                else lane_key(l, k, 1);
+                lane_key(l, k, 1);
             }
         }
-        arp_held = clk.run && (ui.stage == ST_ARP || ((ui.stage == ST_HOME || ui.stage == ST_MIX) && lane_sel == LN_ARP)) ? keys : 0u;   /* the arp walks the keys held */
+        arp_koct = (int8_t)ui.koct;
+        arp_held = clk.run && (ui.stage == ST_ARP || (ui.stage == ST_SOUND && ui.eng == 2) || ((ui.stage == ST_HOME || ui.stage == ST_MIX) && lane_sel == LN_ARP)) ? keys : 0u;   /* the arp walks the keys held */
         if (ui.stage == ST_PERF && !sel_held) {                   /* PERFORM: the chord key held, the tricks on */
             if (perf.live >= 0) lit |= 1u << WHITE[perf.live];
             if (perf.fill) lit |= 1u << BLACK[0];
@@ -1663,12 +1665,12 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "lane")) *got = ui.lane;
     else if (!strcmp(what, "level")) *got = drm.level;
     else if (!strcmp(what, "chord")) *got = chord_now;
-    else if (!strcmp(what, "padv")) *got = pad_voices();
-    else if (!strcmp(what, "bass")) *got = bv.note;
+    else if (!strcmp(what, "padv")) *got = lane_voices(LN_PAD);
+    else if (!strcmp(what, "bass")) *got = lane_note(LN_BASS);
     else if (!strcmp(what, "prog")) *got = hx.prog;
     else if (!strcmp(what, "slot_root")) *got = hx.ch[ui.slot].root;
     else if (!strcmp(what, "fpage")) *got = ui.fpage;
-    else if (!strcmp(what, "keysv")) *got = keys_voices();
+    else if (!strcmp(what, "keysv")) *got = lane_voices(LN_ARP) + lane_voices(LN_CHORD);
     else if (!strcmp(what, "scene")) *got = scene_cur;
     else if (!strcmp(what, "filter")) *got = perf.filter;
     else if (!strcmp(what, "live")) *got = perf.live;
@@ -1679,14 +1681,14 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "amutes")) *got = amutes;
     else if (!strcmp(what, "koct")) *got = ui.koct;
     else if (!strcmp(what, "cpat")) *got = cpat;
-    else if (!strcmp(what, "chordv")) { int c = 0; for (int i = 0; i < NKV; i++) c += kv[i].note >= 0 && kv[i].lane == 1; *got = c; }
-    else if (!strcmp(what, "arpv")) { int c = 0; for (int i = 0; i < NKV; i++) c += kv[i].note >= 0 && kv[i].lane == 0; *got = c; }
+    else if (!strcmp(what, "chordv")) *got = lane_voices(LN_CHORD);
+    else if (!strcmp(what, "arpv")) *got = lane_voices(LN_ARP);
     else if (!strcmp(what, "pan")) *got = lane_pan[lane_sel];
     else if (!strcmp(what, "bench")) *got = bench_us10[1] > 0;
     else if (!strcmp(what, "llevel")) *got = *lane_level(lane_sel);
-    else if (!strcmp(what, "lnote")) *got = lv.note >= 0 && lv.stage < 2 ? lv.note : -1;
-    else if (!strcmp(what, "lauto")) *got = lv.auto_on;
-    else if (!strcmp(what, "lpatch")) *got = lead_patch;
+    else if (!strcmp(what, "lnote")) *got = lane_note(LN_LEAD);
+    else if (!strcmp(what, "lauto")) *got = !(amutes & M_LED) && live_held[LN_LEAD] == 0 && live_quiet[LN_LEAD] > NSTEP;
+    else if (!strcmp(what, "lpatch")) *got = LPN(LN_LEAD);
     else if (!strcmp(what, "lnotes")) { int c = 0; for (int k = 0; k < LM_N; k++) c += lm[k] > LM_TIE; *got = c; }
     else if (!strcmp(what, "dimk")) *got = (int32_t)ui.dimk;
     else if (!strcmp(what, "midk")) *got = (int32_t)ui.midk;
@@ -1697,7 +1699,11 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "c0q")) *got = hx.ch[0].q;
     else if (!strcmp(what, "arpn")) *got = (int)arp_hist_w;
     else if (!strcmp(what, "arpmode")) *got = arp.mode;
-    else if (!strcmp(what, "patch")) *got = key_patch;
+    else if (!strcmp(what, "patch")) *got = LPN(LN_ARP);
+    else if (!strcmp(what, "eng")) *got = lane_eng[sound_lane()];
+    else if (!strcmp(what, "spage")) *got = ui.spage;
+    else if (!strncmp(what, "ctl", 3)) { int l = sound_lane(); *got = *lane_ctl(l, (ui.spage % lane_npage(l)) * 4 + atoi(what + 3) % 4); }   /* ctlK: knob K on the SOUND page */
+    else if (!strcmp(what, "edited")) *got = LEDIT(sound_lane());
     else if (!strncmp(what, "fx", 2) && what[2] >= '0' && what[2] <= '9') *got = fxp[atoi(what + 2) % NFX];   /* fxN */
     else if (!strcmp(what, "cores")) *got = two_cores && plat_cpu2_on() ? 2 : 1;
     else return 0;

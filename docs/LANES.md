@@ -75,11 +75,30 @@ Songs from 1.0 don't load in 2 (a different song).
 - **OCT- / OCT+**: the keys' octave. The keys glow in the scale and brighter on the chord playing.
 - **REC** (recording) comes with layer 2. The drum kit moved to ALGO on the drum grid.
 
+## Shaping a sound (deep engines)
+
+Every melodic lane (CHORD, PAD, BASS, ARP, LEAD) plays one of two engines, and keeps a patch for each, so you can flip
+between them without losing either.
+
+- **ENV** on a lane opens its SOUND page. **ALGO** flips the engine: **ANALOG** or **FM**. **PRESET** loads a starting
+  sound for that engine (with edits made, turning PRESET back once reloads the preset as it was). An edited sound shows
+  a `*` after its name.
+- **SELECT** turns through the pages; **EDIT** goes to the next page, **SEL + EDIT** the one before. **K1-K4** are the
+  four controls on the page. The scope shows the lane's sound, the ridge its amp envelope.
+- **ANALOG** (10 pages, 40 controls): OSC 1 (wave, octave, width, PWM), OSC 2 (wave, semitones, fine, sync), MIX (osc 1,
+  osc 2, sub, noise), FILTER (cutoff, resonance, LP24 / LP12 / BP / HP, drive), FILTER ENV (ADSR), MOD (env amount,
+  key tracking, velocity, LFO fade-in), AMP (ADSR), LFO (rate, shape, to pitch / PWM / filter / amp, depth), VOICE (poly /
+  mono / legato, glide, unison 1-4, spread), COLOUR (chorus I / II / I+II, drift, vintage, level).
+- **FM** (7 pages, 28 controls): ALGO (algorithm 1-8, feedback, brightness, level), OP 1-4 (ratio, level, decay,
+  sustain), ENV (attack, release, velocity, vibrato), VOICE (detune, spread, poly / mono / legato, glide).
+- Mono and legato remember the keys held: let the top one go and it goes back to the one under it.
+- Each song keeps every lane's engine and both its patches. Songs from 1.x don't open in 2.0.
+
 ## Build order (each layer tested on the FM-1)
 
 1. **Lane core** (done): the six lanes, HOME as the lanes, the CHORD lane's sound, MIX, mute / solo, the sounds carried over.
 2. **Writing notes**: live recording (quantise), the piano roll and drum grid, note length / velocity, undo.
 3. **CHORD lane**: chords with length, push and rhythm; its stab sound.
-4. **Sound lab per lane**: dreamwave presets for every engine, judged by ear (before / after clips) - the pad and reverb done.
+4. **Sound lab per lane**: two deep engines (ANALOG, FM) on every melodic lane (done); a preset library you save to; dreamwave presets judged by ear (before / after clips); deeper drums.
 5. **Song**: 4 clips a lane, scenes, the chain, saving.
 6. **PERFORM, polish, 2.0 release.**

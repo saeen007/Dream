@@ -8,7 +8,10 @@
 - OCT- / OCT+: the keys' octave. The keyboard lights the scale and the chord playing for every melodic lane.
 - DREAM (the generator) is gone; REC is kept for recording (layer 2).
 - Sound lab 1: the pad band-limited, drifting and stereo; the reverb at the full rate with eight lines, diffusion and movement.
-- Songs are version 3 (the CHORD lane, the pans); version 1 and 2 songs load, with the CHORD lane silent.
+- Deep engines: every melodic lane picks ANALOG (two oscillators with sync and PWM, sub, noise, a 4-mode filter with drive and its own envelope, an LFO, poly / mono / legato with glide, unison, chorus, drift; 40 controls) or FM (4 operators, 8 algorithms, feedback; 28 controls), and keeps a patch for each. 16 ANALOG presets (JUNO PAD, DREAM STRINGS, MOOG BASS, NEON SAW, VOX SAX, BRASS STAB, CRYSTAL ARP...) and 10 FM ones.
+- The SOUND page works the same on every lane: ALGO the engine, PRESET a start, SELECT / EDIT the pages, K1-K4 the controls.
+- Mono and legato go back to the key still held when you let the top one go.
+- Songs are version 4 (every lane's engine and patches). Songs from 1.x don't open.
 
 ## 1.0.1
 - A new firmware identity: `FM-1_586243…` (1.0 was `FM-1_37326…`, which another firmware uses too). Nothing changes on the FM-1; installing 1.0.1 over 1.0 works as any update.

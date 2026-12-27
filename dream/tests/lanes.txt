@@ -40,7 +40,7 @@ expect padv 3
 key 0 up
 key 4 up
 key 7 up
-wait 3000
+wait 5000
 expect padv 0
 turn SELECT 4
 wait 50

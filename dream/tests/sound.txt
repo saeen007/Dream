@@ -1,0 +1,72 @@
+# D.R.E.A.M sound: a lane's sound page, ANALOG then FM, the pages, a control, a preset back, kept across a power cycle
+wait 400
+tap SEL
+wait 300
+tap ENV
+wait 100
+expect stage 4
+expect eng 0
+expect spage 0
+shot sound_analog.png
+tap EDIT
+wait 50
+expect spage 1
+turn SELECT 2
+wait 50
+expect spage 3
+expect ctl0 55
+shot sound_filter.png
+turn K1 -5
+wait 50
+expect ctl0 45
+expect edited 1
+key 7 down
+wait 400
+expect lnote 72
+key 7 up
+wait 200
+turn ALGO 1
+wait 50
+expect eng 1
+expect spage 0
+expect edited 0
+shot sound_fm.png
+turn SELECT -1
+wait 50
+expect spage 6
+key 7 down
+wait 300
+expect lnote 72
+key 7 up
+wait 100
+turn ALGO 1
+wait 50
+expect eng 0
+turn SELECT 3
+wait 50
+expect spage 3
+expect ctl0 45
+expect edited 1
+turn PRESET -1
+wait 50
+expect ctl0 55
+expect edited 0
+turn K1 -5
+wait 50
+turn ALGO 1
+wait 50
+tap SAVE
+wait 300
+expect dirty 0
+power
+wait 400
+tap SEL
+wait 300
+tap ENV
+wait 100
+expect eng 1
+turn ALGO 1
+wait 50
+turn SELECT 3
+wait 50
+expect ctl0 45
