@@ -238,14 +238,28 @@ void vdsp_probe(int what)
     float acc = 0.0f, x = 0.37f, y = 1.3f;
     uint32_t ph = 12345u, u = 0u;
     int32_t k = 0;
+    static float pl[256], pr[256];
     switch (what) {
-    case 0: for (int i = 0; i < 256; i++) { u += (uint32_t)(x * 1.0e9f); x += 0.013f; } acc = (float)(int32_t)u; break;   /* float to unsigned */
-    case 1: for (int i = 0; i < 256; i++) { acc += (float)u; u += 0x9E3779B9u; } break;                               /* unsigned to float */
+    case 0: {                                        /* the FM operators alone: 256 samples, 32 stretches, a modulated patch */
+        fm_run_t s = {{1u, 2u, 3u, 4u}, {0x01000000u, 0x02000000u, 0x01000000u, 0x03000000u},
+                      {0.8f, 0.6f, 0.7f, 0.5f}, {0.0f, 0.0f, 0.0f, 0.0f}, {1.0f, 0.5f, 1.0f, 0.4f}, 0.0f, 0.3f, 0.2f, 0.2f, 2, 4, 8, 5};
+        for (int i = 0; i < 256; i += 8) fm_run(&s, pl + i, pr + i, 8u);
+        acc = pl[7];
+        break;
+    }
+    case 1: {                                        /* the ANALOG samples alone: 256 samples, 16 stretches, two saws, LP24 */
+        va_run_t s = {0.1f, 0.3f, 0.2f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 12345u};
+        va_cfg_t c = {VD_W_SAW, VD_W_SAW, 0, VD_F_LP24, 0.01f, 0.0101f, 0.005f, 0.5f, 100.0f, 99.0f, 200.0f,
+                      0.5f, 0.5f, 0.3f, 0.02f, 2.0f, 0.707f, 0.8f, 0.2f, 0.1f, 1.0f, 0.2f, 0.2f};
+        for (int i = 0; i < 256; i += 16) va_run(&s, &c, pl + i, pr + i, 16u);
+        acc = pl[7];
+        break;
+    }
     case 2: for (int i = 0; i < 256; i++) { acc += fm_exp2f(x); x += 0.01f; } break;                                 /* fastmath's exp2 */
-    case 3: for (int i = 0; i < 256; i++) { acc += vd_exp2(x); x += 0.01f; } break;                                  /* the bit-built one */
+    case 3: for (int i = 0; i < 256; i++) { pl[i] += acc; pr[i] += acc; acc += 0.001f; } break;                      /* the stereo buffers */
     case 4: for (int i = 0; i < 256; i++) { ph += 0x1234567u; acc += vd_ksin(ph); } break;                            /* table sine */
     case 5: for (int i = 0; i < 256; i++) { k += (int32_t)x; x += 0.37f; } acc = (float)k; break;                     /* float to int */
-    case 6: for (int i = 0; i < 256; i++) { acc += y / x; x += 0.01f; } break;                                        /* divide */
+    case 6: for (int i = 0; i < 256; i++) { u += vd_turns(x); x += 0.013f; } acc = (float)u; break;                   /* magic turns */
     default: for (int i = 0; i < 256; i++) { acc = acc * 0.999f + x; x += 0.01f; } break;                            /* multiply-add */
     }
     vdsp_sink = acc;
