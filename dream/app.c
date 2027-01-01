@@ -55,7 +55,7 @@ static float dbl[APP_BLOCK], dbr[APP_BLOCK], dbs[APP_BLOCK];   /* the drums' own
 static float lnb[NML][2][APP_BLOCK] PLAT_POOL;                            /* each melodic lane's sound, left and right */
 static volatile uint32_t drum_job_n;
 static uint8_t two_cores;
-static const uint8_t LANES_CORE2[3] = {LN_CHORD, LN_ARP, LN_LEAD}, LANES_CORE1[2] = {LN_PAD, LN_BASS};
+static const uint8_t LANES_CORE2[2] = {LN_CHORD, LN_ARP}, LANES_CORE1[3] = {LN_PAD, LN_BASS, LN_LEAD};   /* about as many voices each side (the drums on the second) */
 
 static void drum_job(uint32_t arg)
 {
@@ -70,7 +70,7 @@ static void drum_job(uint32_t arg)
         if (at > i) { drum_render(dbl + i, dbr + i, dbs + i, at - i); i = at; }
         if (e < ev_n) step_play(ev_step[e]);
     }
-    for (int k = 0; k < 3; k++) lane_render(LANES_CORE2[k], lnb[LANES_CORE2[k]][0], lnb[LANES_CORE2[k]][1], n);
+    for (int k = 0; k < 2; k++) lane_render(LANES_CORE2[k], lnb[LANES_CORE2[k]][0], lnb[LANES_CORE2[k]][1], n);
 }
 
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
@@ -101,7 +101,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     for (uint32_t k = 0; k < n; k++)
         pl[k] = pr[k] = 0.0f;
     pad_render(pl, pr, n);                           /* the intro's chime and bell (pad.c) */
-    for (int k = 0; k < 2; k++) lane_render(LANES_CORE1[k], lnb[LANES_CORE1[k]][0], lnb[LANES_CORE1[k]][1], n);
+    for (int k = 0; k < 3; k++) lane_render(LANES_CORE1[k], lnb[LANES_CORE1[k]][0], lnb[LANES_CORE1[k]][1], n);
     if (!on2 || plat_cpu2_wait() != 0)
         drum_job(0);                                 /* one core, or the second dropped it: here */
     {   /* PUMP: the kicks of this block duck the pad, the bass, the arp and the chords */
@@ -473,9 +473,13 @@ static const stop_t SEQ_SKY[] = {{0, 5, 4, 13}, {150, 42, 14, 74}, {256, 122, 28
 
 /* the strip's last touch: CRT scanlines (every other row a little darker), and for 220 ms after a page change a
  * glitch: some rows pushed sideways and tinted */
+static void input(void);
+static uint8_t strip_poll;                           /* drawing a frame: read the keys between its strips */
 static void finish_strip(void)
 {
-    uint32_t now = plat_ms(), since = now - ui.trans_at;
+    uint32_t now, since;
+    if (strip_poll) input();                          /* a frame takes a while with the audio busy: the keys can't wait for it */
+    now = plat_ms(); since = now - ui.trans_at;
     if (set.scan)
         for (int32_t y = S0 | 1; y < S0 + SH; y += 2)
             for (int32_t x = 0; x < SW; x++) {
@@ -1656,6 +1660,7 @@ void app_frame(void)
     if (now - ui.last_draw >= (set.fps == 0 ? 33u : set.fps == 1 ? 50u : 66u)) {
         ui.last_draw = now;
         ui.frame++;
+        strip_poll = 1;
         if (ui.stage == ST_SEQ) draw_seq(now);
         else if (ui.stage == ST_CHORDS) draw_chords();
         else if (ui.stage == ST_SOUND) draw_sound();
@@ -1666,6 +1671,7 @@ void app_frame(void)
         else if (ui.stage == ST_SONG) draw_songs();
         else if (ui.stage == ST_PERF) draw_perf(now);
         else draw_scene(ui.stage == ST_INTRO ? t : 100000u, now, ui.stage == ST_HOME);
+        strip_poll = 0;
     }
 }
 
