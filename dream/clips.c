@@ -72,11 +72,23 @@ static int chord_of_key(int key, int8_t *out)
 }
 /* the chords sounding from keys held (live), so letting a key go lets its chord go */
 static struct { int8_t key, n, notes[4]; } chd_live[8];
+static int8_t chd_clip[4], chd_nclip;               /* the chord a clip plays now (its notes until the next) */
+/* one chord at a time: a new one lets the last go first (four voices hold one four-note chord; a key let go late, or
+ * two recorded chords that overlap, would otherwise take each other's voices) */
+static void chord_release_all(uint32_t at)
+{
+    for (int s = 0; s < 8; s++)
+        if (chd_live[s].n) { for (int i = 0; i < chd_live[s].n; i++) lev_add(at, LN_CHORD, 0, chd_live[s].notes[i], 0.0f, 0); chd_live[s].n = 0; }
+    for (int i = 0; i < chd_nclip; i++) lev_add(at, LN_CHORD, 0, chd_clip[i], 0.0f, 0);
+    chd_nclip = 0;
+}
 static void chord_key_on(uint32_t at, int key, float vel, int32_t gate)
 {
     int8_t nt[4];
     int n = chord_of_key(key, nt);
+    chord_release_all(at);
     for (int i = 0; i < n; i++) lev_add(at, LN_CHORD, 1, nt[i], vel, gate);
+    if (gate >= 0) { for (int i = 0; i < n; i++) chd_clip[i] = nt[i]; chd_nclip = (int8_t)n; }
     if (gate < 0)
         for (int s = 0; s < 8; s++)
             if (chd_live[s].n == 0) { chd_live[s].key = (int8_t)key; chd_live[s].n = (int8_t)n; for (int i = 0; i < n; i++) chd_live[s].notes[i] = nt[i]; break; }

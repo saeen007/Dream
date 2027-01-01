@@ -26,6 +26,17 @@ key 12 up
 wait 3000
 wavstop
 expect chordv 0
+key 4 down
+wait 300
+key 7 down
+wait 30
+key 4 up
+wait 300
+expect chordv 4
+expect chordnotes 60
+key 7 up
+wait 3000
+expect chordv 0
 tap ENV
 wait 300
 expect stage 4

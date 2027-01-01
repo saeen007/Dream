@@ -275,6 +275,7 @@ static struct {
     uint32_t save_down;
     uint32_t clear_at;                               /* NOTES: EDIT once, then again within 1.5 s clears the clip */
     uint32_t frame_ms;                               /* the last frame took (SYSTEM) */
+    uint8_t dirty;                                   /* a knob, button or key moved: draw now, not at the next frame */
     int8_t koct;                          /* the keys' octave (OCT- / OCT+): -2 .. +2 */
     uint8_t mpage;                        /* the MIX page's knob page */
     int8_t key_lane[NKEYS], key_note[NKEYS];   /* what each key held started (a lane + 1, its note): let go on it */
@@ -1519,6 +1520,7 @@ static void input(void)
 {
     uint32_t keys = plat_keys(), btn = plat_buttons(), now = plat_ms(), lit = 0, leds;
     uint32_t kdown = keys & ~ui.keys, kup = ~keys & ui.keys, bdown = btn & ~ui.btn;
+    if (kdown | kup | bdown | (btn ^ ui.btn)) ui.dirty = 1;
     int sel_held = btn >> B_SEL & 1u, stage0 = ui.stage;
     if (ui.stage == ST_INTRO) {
         uint32_t t = now - ui.t0;
@@ -1607,7 +1609,7 @@ static void input(void)
                 app_say(nmx, "EMPTY");
             }
         }
-        for (int e = 0; e < NE; e++) knob(e, plat_enc(e));
+        for (int e = 0; e < NE; e++) { int32_t d = plat_enc(e); if (d) ui.dirty = 1; knob(e, d); }
         for (uint32_t k = 0; k < NKEYS; k++) {
             uint32_t bit = 1u << k;
             if ((kup & bit) && ui.key_lane[k]) { lane_key(0, k, 0); continue; }   /* a key let go: the note it started */
@@ -1782,7 +1784,8 @@ void app_frame(void)
         if (perf.live >= 0) { perf.live = -1; chord_live = 0; if (!clk.run) audition_req = -2; }
     }
     if (chord_now != ui.last_chord) { ui.last_chord = chord_now; if (clk.run) ui.glint_at = now; }
-    if (now - ui.last_draw >= (set.fps == 0 ? 33u : set.fps == 1 ? 50u : 66u)) {
+    if (now - ui.last_draw >= (set.fps == 0 ? 33u : set.fps == 1 ? 50u : 66u) || (ui.dirty && now - ui.last_draw >= 12u)) {
+        ui.dirty = 0;
         ui.last_draw = now;
         ui.frame++;
         strip_poll = 1;
@@ -1860,6 +1863,7 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "eng")) *got = lane_eng[sound_lane()];
     else if (!strcmp(what, "spage")) *got = ui.spage;
     else if (!strcmp(what, "ncn")) *got = ncn;
+    else if (!strcmp(what, "chordnotes")) { int c = 0, lo = 127; for (int i = 0; i < NFV; i++) if (kv[LN_CHORD][i].note >= 0 && kv[LN_CHORD][i].st[0] < 3) { c++; if (kv[LN_CHORD][i].note < lo) lo = kv[LN_CHORD][i].note; } *got = c == 4 ? lo : -c; }
     else if (!strcmp(what, "cpreset")) *got = LPN(LN_CHORD);
     else if (!strcmp(what, "pos100")) *got = (int)(clk_pos0 * 100.0f);
     else if (!strcmp(what, "csteps")) *got = (int)clk.steps;
