@@ -82,4 +82,6 @@ void fm_run(fm_run_t *s, float *ol, float *or_, uint32_t m);
 #define VDSP_CH_N 512
 void ch_run(float *b, uint32_t *w, float *chp, float rate, float dep, float *ol, float *or_, uint32_t n);
 
+void vdsp_probe(int what);                          /* 8 kinds of operation, 256 each (the BENCH) */
+
 #endif

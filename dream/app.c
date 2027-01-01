@@ -1098,6 +1098,7 @@ static const char *const FPS_NAME[3] = {"30", "20", "15"};
  * drive), in voices of a lane nobody plays (7); the fastest of 40 blocks, so the audio's interruptions don't count.
  * bench_us10[0]: one ANALOG voice, [1]: one FM voice, in tenths of a microsecond a block */
 static int32_t bench_us10[2] = {-1, -1};
+static int32_t probe_us10[8];                       /* vdsp_probe: each kind of operation, 256 times */
 static void bench_run(void)                  /* one voice of each engine, a heavy patch, the best of 40 blocks */
 {
     static float bl[APP_BLOCK], br[APP_BLOCK];
@@ -1126,6 +1127,16 @@ static void bench_run(void)                  /* one voice of each engine, a heav
     fm_lane_off(NML);
     for (int i = 0; i < NFV; i++) kv[NML][i].note = -1;
     bench_us10[1] = (int32_t)(best * 10u / PLAT_TICKS_PER_US);
+    for (int w = 0; w < 8; w++) {
+        best = 0xFFFFFFFFu;
+        for (int r = 0; r < 20; r++) {
+            uint32_t t0 = plat_ticks24(), dt;
+            vdsp_probe(w);
+            dt = plat_ticks24() - t0;
+            if (dt < best) best = dt;
+        }
+        probe_us10[w] = (int32_t)(best * 10u / PLAT_TICKS_PER_US);
+    }
 }
 
 static void draw_sys(void)
@@ -1148,7 +1159,7 @@ static void draw_sys(void)
                 char v[40];
                 v[0] = 0;
                 box(8, y + 18, 224, 1, RGB(42, 14, 74), 256);
-                cv_text(10, y, &FONT_XS, LB[r], C_LAV);
+                cv_text(10, y, &FONT_XS, r == 4 && bench_us10[0] >= 0 ? "OPS x256" : LB[r], C_LAV);
                 if (r == 0) {
                     for (int32_t x = 0; x < 100; x++) {
                         int32_t lit = (int32_t)(cpu > 100u ? 100u : cpu);
@@ -1166,14 +1177,14 @@ static void draw_sys(void)
                     for (int l = 0; l < NML; l++) { char c2[3] = {LET[l], 0, 0}; cat(v, c2); catn(v, lane_voices(l)); cat(v, " "); }
                     cat(v, "D"); catn(v, drums_on());
                 }
+                else if (r == 4 && bench_us10[0] >= 0) {          /* after a BENCH: 256 of each operation, microseconds */
+                    static const char PL[8] = {'S', 'T', 'I', 'C', 'M', 'D', 'B', 'F'};
+                    for (int w = 0; w < 8; w++) { char c2[2] = {PL[w], 0}; cat(v, c2); catn(v, probe_us10[w] / 10); cat(v, " "); }
+                }
                 else if (r == 4) { cat(v, save_state > 0 ? "SAVES" : save_state < 0 ? "SAVE FAILED" : "..."); cat(v, "  BOOT "); catn(v, (int32_t)set.boots); }
                 else if (bench_us10[0] < 0) cat(v, "EDIT: TIME A VOICE");
-                else {                                            /* a voice of each engine: its share of a core's budget */
-                    for (int e = 0; e < 2; e++) {
-                        int32_t pct100 = bench_us10[e] * 1000 / (int32_t)(APP_BLOCK * 1000000u / 44100u);   /* hundredths of % */
-                        cat(v, e ? "  FM " : "AN ");
-                        catn(v, pct100 / 100); cat(v, "."); catn(v, pct100 / 10 % 10); catn(v, pct100 % 10); cat(v, "%");
-                    }
+                else {                                            /* a voice of each engine: microseconds a block (of 5805) */
+                    cat(v, "AN "); catn(v, bench_us10[0] / 10); cat(v, "US  FM "); catn(v, bench_us10[1] / 10); cat(v, "US");
                 }
                 cv_text(84, y, &FONT_XS, v, r == 4 && save_state < 0 ? RGB(255, 80, 80) : C_INK);
             }

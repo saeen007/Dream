@@ -229,3 +229,24 @@ void ch_run(float *b, uint32_t *wp, float *chp, float rate, float dep, float *ol
     }
     *wp = w; *chp = ph;
 }
+
+/* ------------------------------------------------------------------ probes */
+/* the cost of one kind of operation, 256 times (the SYSTEM page's BENCH): what the FM-1's FPU does fast and what not */
+volatile float vdsp_sink;
+void vdsp_probe(int what)
+{
+    float acc = 0.0f, x = 0.37f, y = 1.3f;
+    uint32_t ph = 12345u, u = 0u;
+    int32_t k = 0;
+    switch (what) {
+    case 0: for (int i = 0; i < 256; i++) { ph += 0x1234567u; acc += vd_ksin(ph); } break;          /* table sine */
+    case 1: for (int i = 0; i < 256; i++) { u += vd_turns(x); x += 0.013f; } acc = (float)u; break;   /* magic turns */
+    case 2: for (int i = 0; i < 256; i++) { k += (int32_t)x; x += 0.37f; } acc = (float)k; break;     /* float to int */
+    case 3: for (int i = 0; i < 256; i++) { acc += x > y ? 1.0f : -1.0f; x += 0.01f; } break;           /* compare */
+    case 4: for (int i = 0; i < 256; i++) { acc = acc * 0.999f + x; x += 0.01f; } break;               /* multiply-add */
+    case 5: for (int i = 0; i < 256; i++) { acc += y / x; x += 0.01f; } break;                          /* divide */
+    case 6: for (int i = 0; i < 256; i++) { vd_bits_t b; b.f = x; u += b.u; x += 0.01f; } acc = (float)u; break;   /* bits of a float */
+    default: for (int i = 0; i < 256; i++) { acc += (float)k; k += 3; } break;                          /* int to float */
+    }
+    vdsp_sink = acc;
+}
