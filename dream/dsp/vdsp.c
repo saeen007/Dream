@@ -241,7 +241,7 @@ void vdsp_probe(int what)
     static float pl[256], pr[256];
     switch (what) {
     case 0: {                                        /* the FM operators alone: 256 samples, 32 stretches, a modulated patch */
-        fm_run_t s = {{1u, 2u, 3u, 4u}, {0x01000000u, 0x02000000u, 0x01000000u, 0x03000000u},
+        fm_run_t s = {{1u, 2u, 3u, 4u}, {1u << 24, 2u << 24, 1u << 24, 3u << 24},
                       {0.8f, 0.6f, 0.7f, 0.5f}, {0.0f, 0.0f, 0.0f, 0.0f}, {1.0f, 0.5f, 1.0f, 0.4f}, 0.0f, 0.3f, 0.2f, 0.2f, 2, 4, 8, 5};
         for (int i = 0; i < 256; i += 8) fm_run(&s, pl + i, pr + i, 8u);
         acc = pl[7];
