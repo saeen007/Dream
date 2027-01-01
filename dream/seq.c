@@ -18,7 +18,9 @@ static volatile struct {
     float to_next;                      /* samples until the next step */
 } clk;
 static struct { uint16_t bpm; uint8_t swing, groove; } tempo = {92, 12, 0};
-static volatile uint8_t clk_start, clk_stop;   /* the main loop asks, the render does it at a block's start */
+static volatile uint8_t clk_start, clk_stop;
+static uint32_t clk_org;                 /* the step the clips start on: 16 after a count-in (REC from a stop), else 0 */
+static volatile uint8_t clk_org_req;   /* the main loop asks, the render does it at a block's start */
 
 /* the grooves: per sound 16 characters, '.' rest, 'x' a hit, 'X' an accent; a missing row is silent */
 #define NGROOVE 12
@@ -69,13 +71,15 @@ static float step_len(uint32_t step)   /* samples in a step: a 16th, the off one
     return base * ((step & 1u) ? 1.0f - sw : 1.0f + sw);
 }
 
+static uint16_t dr_fresh[NDRUM];         /* drum hits recorded ahead of the playhead: they sounded live already */
 static void step_play(uint32_t k)       /* the render: a step's hits */
 {
     if (perf_filling()) { perf_fill_step(k); return; }   /* FILL held: a roll instead */
     if (amutes & M_DRM)
         return;
     for (int s = 0; s < NDRUM; s++)
-        if (pat.on[s] >> k & 1u) {
+        if (dr_fresh[s] >> k & 1u) dr_fresh[s] &= (uint16_t)~(1u << k);
+        else if (pat.on[s] >> k & 1u) {
             drum_hit(s, (pat.acc[s] >> k & 1u) ? 1.0f : 0.72f);
             act_n[0]++;
         }
@@ -88,6 +92,7 @@ static uint32_t clk_until(uint32_t left)
         clk_start = 0;
         clk.run = 1;
         clk.steps = 0;
+        clk_org = clk_org_req; clk_org_req = 0;
         clk.step = 0;
         clk.to_next = 0.0f;
     }
@@ -112,10 +117,12 @@ static uint32_t ev_abs[MAX_EV];             /* the step's number since PLAY */
 static uint8_t ev_step[MAX_EV], ev_n;
 
 static void scene_switch_at_bar(uint32_t abs_step);   /* (song.c) */
+static float clk_pos0;                   /* the playhead at the block's start, in steps (recording quantises to it) */
 static void clk_block(uint32_t n)       /* the render, first: the steps that fall in this block */
 {
     uint32_t i = 0;
     ev_n = 0;
+    clk_pos0 = clk.run ? (float)clk.steps - clk.to_next / step_len(clk.steps) : 0.0f;
     while (i < n) {
         uint32_t c = clk_until(n - i);
         if (c == 0) {                   /* a step falls here */

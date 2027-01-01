@@ -1,19 +1,18 @@
-# D.R.E.A.M LEAD: the hook plays by itself, the keyboard takes over and hands back, mute, the sound page, a new hook
+# D.R.E.A.M.S LEAD: nothing by itself; the keys play it (legato back to the key held), mute, the sound page, MIX
 wait 400
 tap SEL
 wait 300
-expect scene 2
+expect scene 0
 expect lpatch 6
 shot lead_home_stopped.png
 tap PLAY
 wav lead.wav
-wait 5400
-expect lauto 1
+wait 2700
+expect lnote -1
 shot lead_home.png
 key 7 down
 wait 60
 expect lnote 72
-expect lauto 0
 shot lead_live.png
 key 11 down
 wait 300
@@ -24,8 +23,7 @@ expect lnote 72
 key 7 up
 wait 1200
 expect lnote -1
-wait 4000
-expect lauto 1
+wait 1000
 press SEL
 wait 30
 key 7 down

@@ -10,7 +10,7 @@
 
 #include <stddef.h>
 #define SONG_MAGIC 0x534F4E47u              /* "SONG" */
-#define SONG_VERSION 4u                      /* 4: the lanes with their engines and patches (2.0) */
+#define SONG_VERSION 5u                      /* 5: the clips (2.0); 4: the lanes with their engines and patches */
 #define NSCENE 4
 #define NSONG 8
 typedef struct {
@@ -33,12 +33,14 @@ typedef struct {
     uint8_t fxp[NFX];
     uint8_t drm_par[NKIT][NDRUM][NPAR];
     scene_t sc[NSCENE];
-    int8_t mel[NSCENE][LM_N];                /* each scene's hook */
     uint8_t lane_pan[NLANE];
     uint8_t lane_eng[NML], lane_pn[NML][NENG], lane_edited[NML][NENG];
     va_patch_t va[NML];                      /* every melodic lane's ANALOG patch */
     fm_patch_t fm[NML];                      /* and its FM patch */
-    uint8_t rsv[32];
+    uint8_t clen[NSCENE][NML];               /* each clip's bars */
+    uint16_t ncn;
+    cn_t cn[NCLIPN];                         /* every clip's notes */
+    uint8_t rsv[8];
 } song_t;
 _Static_assert(sizeof(song_t) <= PLAT_STORE_MAX, "a song must fit one store object");
 
@@ -58,7 +60,6 @@ static void scene_store(int i)
     s->nch = hx.len; s->prog = hx.prog; s->groove = tempo.groove;
     s->bpat = arr.bpat; s->rpat = arr.rpat;
     s->arp_mode = arp.mode; s->mutes = mutes; s->cpat = cpat;
-    for (int k = 0; k < LM_N; k++) song.mel[i][k] = lm[k];
 }
 static void scene_load(int i)
 {
@@ -69,7 +70,6 @@ static void scene_load(int i)
     hx.prog = s->prog % NPROG; tempo.groove = s->groove % NGROOVE;
     arr.bpat = s->bpat % NBPAT; arr.rpat = s->rpat % NRPAT;
     arp.mode = s->arp_mode % NAM; mutes = s->mutes & M_ALL; cpat = (uint8_t)(s->cpat % NCPAT);
-    for (int k = 0; k < LM_N; k++) lm[k] = song.mel[i][k];
     scene_cur = (int8_t)i;
 }
 
@@ -108,6 +108,9 @@ static void song_capture(void)
         song.va[l] = lane_va[l]; song.fm[l] = lane_fm[l];
     }
     for (int k = 0; k < NKIT; k++) for (int s = 0; s < NDRUM; s++) for (int p = 0; p < NPAR; p++) song.drm_par[k][s][p] = drm.par[k][s][p];
+    for (int sc = 0; sc < NSCENE; sc++) for (int l = 0; l < NML; l++) song.clen[sc][l] = clen[sc][l];
+    song.ncn = ncn;
+    for (int i = 0; i < NCLIPN; i++) song.cn[i] = i < ncn ? cn[i] : (cn_t){0, 0, 0, 0};
 }
 static void song_apply(void)
 {
@@ -124,28 +127,30 @@ static void song_apply(void)
         for (int i = 0; i < NFP; i++) lane_fm[l].p[i] = (uint8_t)clamp(song.fm[l].p[i], 0, FPD[i].max);
     }
     for (int k = 0; k < NKIT; k++) for (int s = 0; s < NDRUM; s++) for (int p = 0; p < NPAR; p++) drm.par[k][s][p] = (uint8_t)clamp(song.drm_par[k][s][p], 0, 100);
+    for (int sc = 0; sc < NSCENE; sc++) for (int l = 0; l < NML; l++) clen[sc][l] = song.clen[sc][l] == 2 || song.clen[sc][l] == 4 ? song.clen[sc][l] : 1;
+    ncn = song.ncn <= NCLIPN ? song.ncn : NCLIPN;
+    for (int i = 0; i < ncn; i++) { cn[i] = song.cn[i]; cn_fresh[i] = 0; }
+    undo_ok = 0;
     scene_next = -1;
     scene_load(song.cur % NSCENE);
     vl_np = 0;
 }
 
-/* a new song: what the firmware starts with (NIGHT DRIVE in every scene), the intro without drums, bass and arp, the
- * verse without the arp, the chorus with everything, the break without drums; it opens on the chorus */
-static void lead_scenes(int busy);
+/* a new song: empty (nothing recorded, no drums), every lane's sound as it starts; scene A */
 static void song_defaults(void)
 {
-    static const uint8_t M[NSCENE] = {M_DRM | M_BAS | M_ARP | M_LED | M_CHD, M_ARP, 0, M_DRM | M_CHD};
     const char nm[] = "NEW SONG";
     scene_cur = 0;
     mutes = 0;
+    solo = 0;
     lanes_sound_defaults();
+    clips_defaults();
+    for (int k = 0; k < NDRUM; k++) { pat.on[k] = pat.acc[k] = 0; dr_fresh[k] = 0; }
     song_capture();
-    for (int i = 0; i < NSCENE; i++) { song.sc[i] = song.sc[0]; song.sc[i].mutes = M[i]; }
-    lw_rng = 0x2545F491u;                    /* the same hook every time */
-    lead_scenes(45);
-    song.cur = 2;
+    for (int i = 0; i < NSCENE; i++) song.sc[i] = song.sc[0];
+    song.cur = 0;
     scene_next = -1;
-    scene_load(2);
+    scene_load(0);
     for (unsigned i = 0; i < sizeof song.name; i++) song.name[i] = i < sizeof nm ? nm[i] : 0;
     song_dirty = 0;
 }
@@ -184,31 +189,3 @@ static int song_exists(int slot)              /* a song of this version there */
     return plat_store_head(OBJ_SONG0 + (uint32_t)slot, &song_tmp, 8) == 8 && song_tmp.magic == SONG_MAGIC && song_tmp.version == SONG_VERSION;
 }
 
-/* a hook for each scene (the live one's chords): the intro and verse thinner, the chorus whole, the break just its
- * first half, as an echo. The live scene's hook ends in lm */
-static void lead_scenes(int busy)
-{
-    static const uint8_t DENS[NSCENE] = {35, 45, 100, 40};
-    int8_t full[LM_N];
-    uint32_t seed;
-    lead_write(full, busy, 100);
-    seed = lw_rng;
-    for (int i = 0; i < NSCENE; i++) {
-        for (int k = 0; k < LM_N; k++) song.mel[i][k] = full[k];
-        if (DENS[i] < 100) {                 /* thinned: the same notes, fewer of them */
-            for (int b = 0; b < 4; b++) {
-                int seen = 0;
-                for (int k = 0; k < 16; k++) {
-                    int8_t *v = &song.mel[i][b * 16 + k];
-                    if (*v > LM_TIE && seen++ && (int)lw_rand(100) >= DENS[i]) {
-                        *v = LM_REST;
-                        for (int j = k + 1; j < 16 && song.mel[i][b * 16 + j] == LM_TIE; j++) song.mel[i][b * 16 + j] = LM_REST;
-                    }
-                }
-            }
-        }
-        if (i == 3) for (int k = 32; k < LM_N; k++) song.mel[i][k] = LM_REST;   /* the break: an echo of its start */
-    }
-    lw_rng = seed;
-    for (int k = 0; k < LM_N; k++) lm[k] = song.mel[scene_cur][k];
-}

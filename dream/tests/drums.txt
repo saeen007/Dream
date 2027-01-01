@@ -1,4 +1,4 @@
-# D.R.E.A.M layer 1: the clock, the drums, the grid
+# D.R.E.A.M.S: the clock, the drums, the grid (a new song starts empty: a groove loaded first)
 wait 400
 tap SEL
 wait 100
@@ -7,6 +7,16 @@ turn SELECT 1
 wait 50
 expect lanesel 5
 expect running 0
+expect kick_bits 0
+tap SEQ
+wait 50
+turn PRESET 1
+wait 50
+turn PRESET -1
+wait 50
+expect groove 0
+tap HOME
+wait 100
 tap PLAY
 wav beat.wav
 wait 2450

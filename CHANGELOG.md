@@ -1,6 +1,9 @@
 # Changelog
 
 ## 2.0-dev (branch v2-lanes): the lanes
+- D.R.E.A.M.S: the new name (the startup logo, the screen, USB).
+- Nothing plays by itself: a new song is empty, and each lane plays the clip you record into it (1, 2 or 4 bars a scene). REC records the selected lane quantised to 16ths (a bar's count-in from a stop), overdubs, SEL + REC undoes; NOTES (SEQ) shows the clip as a piano roll, K1 its bars, EDIT twice clears it. The CHORD lane plays a key's chord in the song's key; the ARP walks the keys held (live or recorded); the drums record into their grid. The PAD and BASS following the chords, the CHORD stabs, the LEAD's hook and the default groove are gone.
+- The FM-1's CPU: the synth voices' inner loops in an -O2 unit (dsp/vdsp.c), about 270 us a voice either engine; each lane's voices capped (CHORD 4, PAD 4, BASS 2, ARP 3, LEAD 2); the keys read between a frame's strips (no lag); the SYSTEM page's BENCH times a voice of each engine and the FPU's operations.
 - Layer 1, the lane core: six lanes (CHORD, PAD, BASS, ARP, LEAD, DRUM). HOME is the lanes: a row each, its rhythm and its bar with the playhead, mute and solo. SELECT picks a lane; the keys play it; SEQ / ENV / ARP open its NOTES / SOUND / MIX.
 - The CHORD lane has its own sound: FM stabs and comping (DX RHODES, GLASS EP, SOFT BRASS...) in a rhythm (HOLD, HALVES, QUARTERS, OFFBEATS, SYNCOPATED, PUSHES), four notes at most, its own sends.
 - MIX: each lane's level, pan, delay and reverb sends, and rhythm (PRESET). Pans are new.

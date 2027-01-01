@@ -1,8 +1,8 @@
-# D.R.E.A.M: lane mutes and solo, scenes on the bar, the CHORD lane's rhythm, saving a song across a power cycle, SONGS
+# D.R.E.A.M.S (a new song: scene A, nothing muted): lane mutes and solo, scenes on the bar, the CHORD lane's rhythm, saving a song across a power cycle, SONGS
 wait 400
 tap SEL
 wait 300
-expect scene 2
+expect scene 0
 expect mutes 0
 tap PLAY
 wait 300
@@ -44,10 +44,10 @@ wait 30
 key 3 up
 release SEL
 wait 100
-expect scene 2
+expect scene 0
 wait 2700
 expect scene 1
-expect mutes 16
+expect mutes 0
 expect cpat 3
 turn SELECT -4
 wait 50
@@ -67,7 +67,7 @@ tap SEL
 wait 300
 expect songslot 0
 expect scene 1
-expect mutes 16
+expect mutes 0
 expect cpat 4
 expect key 0
 expect dirty 0

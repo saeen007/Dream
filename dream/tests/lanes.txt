@@ -22,7 +22,7 @@ key 7 down
 key 11 down
 key 14 down
 wait 100
-expect chordv 3
+expect chordv 4
 key 7 up
 key 11 up
 key 14 up
@@ -54,7 +54,7 @@ wait 50
 tap PLAY
 wav lanes.wav
 wait 2000
-expect chordv 4
+expect chordv 0
 shot lanes_playing.png
 press SEL
 key 0 down
@@ -117,7 +117,7 @@ turn SELECT -5
 wait 50
 tap SEQ
 wait 100
-expect stage 3
+expect stage 11
 wait 2000
 wavstop
 tap PLAY

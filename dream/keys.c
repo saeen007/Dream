@@ -298,29 +298,16 @@ static int8_t arp_koct;                              /* the keys' octave, for th
 static int8_t arp_hist_note[32];                     /* the screen's piano roll: the last notes and when */
 static uint32_t arp_hist_t[32], arp_hist_w;
 
-static int arp_notes(uint32_t abs_step, int8_t *out)   /* the notes to walk: the keys held, else the chord, over the octaves */
+static int arp_sources(uint32_t abs_step, int8_t *out, int max);   /* clips.c: the keys held on the lane, and its clip's */
+static int arp_notes(uint32_t abs_step, int8_t *out)   /* the notes to walk: the keys held, live or recorded, over the octaves */
 {
-    int n = 0, pcs[12], np = 0;
-    uint32_t held = arp_held;
-    if (held) {
-        for (int k = 0; k < NKEYS && np < 12; k++) if (held >> k & 1u) pcs[np++] = 53 + k + 12 * arp_koct;   /* held, as played */
-        for (int o = 0; o < arp.oct; o++) for (int i = 0; i < np && n < 24; i++) out[n++] = (int8_t)(pcs[i] + 12 * o);
-        return n;
-    }
-    {
-        const chord_t *c = &hx.ch[chord_at(abs_step)];
-        int root = (int)((hx.key + c->root) % 12u);
-        for (int i = 0; i < 5 && Q_IV[c->q][i] >= 0; i++) pcs[np++] = root + Q_IV[c->q][i];
-        for (int o = 0; o < arp.oct; o++)
-            for (int i = 0; i < np && n < 24; i++) {
-                int m = pcs[i] + 12 * o;
-                while (m < arp.base) m += 12;
-                while (m >= arp.base + 12 * (o + 1) + 12) m -= 12;
-                out[n++] = (int8_t)m;
-            }
-    }
-    for (int i = 1; i < n; i++)                          /* low to high */
-        for (int j = i; j > 0 && out[j] < out[j - 1]; j--) { int8_t t = out[j]; out[j] = out[j - 1]; out[j - 1] = t; }
+    int8_t pcs[12];
+    int n = 0, np = arp_sources(abs_step, pcs, 12);
+    for (int i = 1; i < np; i++)                         /* low to high, once each */
+        for (int j = i; j > 0 && pcs[j] < pcs[j - 1]; j--) { int8_t t = pcs[j]; pcs[j] = pcs[j - 1]; pcs[j - 1] = t; }
+    for (int o = 0; o < arp.oct; o++)
+        for (int i = 0; i < np && n < 24; i++)
+            if (i == 0 || pcs[i] != pcs[i - 1]) out[n++] = (int8_t)(pcs[i] + 12 * o);
     return n;
 }
 
@@ -328,7 +315,6 @@ static int arp_notes(uint32_t abs_step, int8_t *out)   /* the notes to walk: the
 static void chord_block(void);
 static void arp_block(void)
 {
-    chord_block();
     if (arp.mode == AM_OFF || (amutes & M_ARP))
         return;
     for (uint32_t e = 0; e < ev_n; e++) {

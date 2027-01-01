@@ -43,14 +43,16 @@ static void lane_live(int lane, int note, int on)
 static uint32_t live_quiet[NML] = {999, 999, 999, 999, 999};   /* steps since you last played a lane (the LEAD's hook waits) */
 static uint8_t live_held[NML];                       /* keys held on a lane now */
 
-/* the live notes into this block's events (first core, at the block's start) */
+/* the live notes into this block's events (first core, at the block's start): each through live_note (clips.c: the
+ * CHORD lane's chords, the ARP's keys, recording) */
+static void live_note(int l, int note, int on);
 static void lev_live(void)
 {
     while (lkq_r != lkq_w) {
         uint8_t r = lkq_r;
         int l = lkq[r].lane;
         if (l < NML) {
-            lev_add(0, l, lkq[r].on, lkq[r].note, 0.9f, -1);
+            live_note(l, lkq[r].note, lkq[r].on);
             if (lkq[r].on) live_held[l]++; else if (live_held[l]) live_held[l]--;
             live_quiet[l] = 0;
         }

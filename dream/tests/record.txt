@@ -1,0 +1,98 @@
+# D.R.E.A.M.S recording: nothing plays by itself; REC from a stop counts a bar in, then records the lane into its clip
+# on the steps; REC again stops recording; again overdubs; SEL + REC undoes; EDIT twice on NOTES clears; the CHORD
+# lane plays a chord from a key; the drums record into their grid. At 92 BPM a step is 163 ms, a bar 2.61 s.
+wait 400
+tap SEL
+wait 300
+expect lanesel 4
+expect ncn 0
+expect kick_bits 0
+tap PLAY
+wait 1000
+expect lnote -1
+expect padv 0
+tap PLAY
+wait 300
+tap REC
+expect rec 1
+wait 5
+expect running 1
+wait 2560
+key 7 down
+wait 300
+key 7 up
+wait 700
+key 11 down
+wait 150
+key 11 up
+wait 100
+expect clipn 2
+expect cst0 0
+expect clen0 2
+expect cnote0 72
+wait 1400
+expect lnote 72
+wait 300
+tap REC
+wait 50
+expect rec 0
+expect clipn 2
+tap REC
+wait 20
+key 14 down
+wait 100
+key 14 up
+wait 100
+expect clipn 3
+press SEL
+tap REC
+release SEL
+wait 50
+expect rec 0
+expect clipn 2
+tap SEQ
+wait 100
+expect stage 11
+shot notes.png
+turn K1 1
+wait 50
+expect bars 2
+tap EDIT
+wait 100
+tap EDIT
+wait 100
+expect clipn 0
+tap PLAY
+wait 200
+tap HOME
+wait 100
+turn SELECT -4
+wait 50
+expect lanesel 0
+tap REC
+wait 2560
+key 4 down
+wait 200
+key 4 up
+wait 100
+expect clipn 1
+expect cst0 0
+expect cnote0 57
+tap REC
+wait 2250
+expect chordv 4
+tap PLAY
+wait 200
+turn SELECT 5
+wait 50
+expect lanesel 5
+tap REC
+wait 2560
+key 0 down
+wait 50
+key 0 up
+wait 200
+expect kick_bits 1
+tap REC
+wait 2700
+expect kicks 2

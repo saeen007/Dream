@@ -29,7 +29,6 @@ expect filter 50
 key 6 down
 wait 300
 expect live 3
-expect chordnow 8
 shot perform_chord.png
 wait 1500
 key 6 up

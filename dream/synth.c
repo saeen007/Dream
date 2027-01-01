@@ -85,5 +85,5 @@ static void follow_block(void)
         fol_release(0, LN_BASS);
         audition_req = -1;
     }
-    for (uint32_t e = 0; e < ev_n; e++) follow_step(ev_at[e], ev_abs[e]);
+    /* (PAD and BASS no longer follow the chord track: they play their clips) */
 }

@@ -75,6 +75,25 @@ Songs from 1.0 don't load in 2 (a different song).
 - **OCT- / OCT+**: the keys' octave. The keys glow in the scale and brighter on the chord playing.
 - **REC** (recording) comes with layer 2. The drum kit moved to ALGO on the drum grid.
 
+## Recording (nothing plays by itself)
+
+A new song is empty: no drums, no notes. Each lane plays only what you record into it.
+
+- **REC** records the lane selected on HOME. From a stop it counts in one bar (a click a beat), then records; while
+  playing it starts at once. Notes land on the nearest 16th. **REC** again stops recording (the song keeps playing);
+  REC again adds to what is there (overdub). **SEL + REC** undoes the last recording.
+- Each melodic lane has a clip in each scene: a loop of 1, 2 or 4 bars. **SEQ** (or EDIT on HOME) opens its **NOTES**
+  page: the clip as a piano roll with the playhead; **K1** its length in bars; **EDIT twice** clears it; SELECT moves
+  to the next lane. On the ARP lane K2 is the arp's mode and K3 its rate.
+- The **CHORD** lane: a key plays the chord of the song's key on that note (I, ii, iii, IV, V, vi, vii, as sevenths;
+  four notes at most). Recording keeps the key, and plays its chord back.
+- The **ARP** lane: stopped, a key plays a note; playing, the arp walks the keys you hold. Recording keeps the keys
+  held, and the arp walks them on playback.
+- The **DRUM** lane: recording puts each hit into the grid at the nearest step (the grid is a bar); the grid's PRESET
+  still loads a groove to start from.
+- Scenes (SEL + black keys 1-4) each have their own clips and drums; songs keep it all (version 5: older songs don't
+  open).
+
 ## Shaping a sound (deep engines)
 
 Every melodic lane (CHORD, PAD, BASS, ARP, LEAD) plays one of two engines, and keeps a patch for each, so you can flip

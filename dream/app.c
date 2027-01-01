@@ -42,6 +42,7 @@ static void settings_load(void)
 #include "lead.c"
 #include "fx.c"
 #include "lanes.c"
+#include "clips.c"
 #include "song.c"
 #include "perform.c"
 #include "scene.c"
@@ -91,10 +92,10 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         n = APP_BLOCK;
     clk_block(n);
     lev_n = 0;                                       /* this block's notes, every lane: */
-    lev_live();                                      /* the keys you play */
-    follow_block();                                  /* PAD and BASS following the chords */
-    arp_block();                                     /* the ARP, and the CHORD lane's stabs */
-    lead_block();                                    /* the LEAD's hook */
+    lev_live();                                      /* the keys you play (and recording them) */
+    follow_block();                                  /* a stop, a mute: the lanes let go */
+    clip_block();                                    /* each lane's clip */
+    arp_block();                                     /* the ARP: the keys held on it, played or recorded */
     drum_job_n = n;
     plat_cpu2_sync();
     on2 = two_cores && plat_cpu2_on() && plat_cpu2_run(drum_job, 0);
@@ -241,7 +242,7 @@ static void mini_knob(int32_t cx, int32_t cy, int32_t r, int32_t v, uint16_t c)
 }
 
 /* ================================================================ the UI === */
-enum { ST_INTRO, ST_HOME, ST_SEQ, ST_CHORDS, ST_SOUND, ST_FX, ST_ARP, ST_SYS, ST_MIX, ST_SONG, ST_PERF };
+enum { ST_INTRO, ST_HOME, ST_SEQ, ST_CHORDS, ST_SOUND, ST_FX, ST_ARP, ST_SYS, ST_MIX, ST_SONG, ST_PERF, ST_NOTES };
 static struct {
     uint8_t stage, diag, lane, page;              /* page: the grid's knob page (0 TUNE..LEVEL, 1 SNAP..PAN) */
     uint32_t audition_at;
@@ -249,6 +250,7 @@ static struct {
     uint32_t trans_at, frame, glint_at, act_seen[6], act_at[6];
     uint8_t last_chord, sslot, have[NSONG];
     uint32_t save_down;
+    uint32_t clear_at;                               /* NOTES: EDIT once, then again within 1.5 s clears the clip */
     int8_t koct;                          /* the keys' octave (OCT- / OCT+): -2 .. +2 */
     uint8_t mpage;                        /* the MIX page's knob page */
     int8_t key_lane[NKEYS], key_note[NKEYS];   /* what each key held started (a lane + 1, its note): let go on it */
@@ -312,37 +314,38 @@ static void home_start(void)
 
 /* -------------------------------------------------------- the home panels */
 /* a lane's step k of the bar playing, for its strip: 0 nothing, 1 a hit, 2 a strong one, 3 held on; *h a height (0..9) */
+/* a clip's bar showing: the one playing (the first when stopped) */
+static int clip_bar_now(int l)
+{
+    int bars = clip_steps(scene_cur & 3, l) / NSTEP;
+    return clk.run && clk.steps > clk_org ? (int)((clk.steps - 1u - clk_org) / NSTEP % (uint32_t)bars) : 0;
+}
+/* a clip's lowest and highest note (an octave at least), for drawing it */
+static void clip_range(int l, int *lo, int *hi)
+{
+    int a = 127, b = 0, sc = scene_cur & 3;
+    for (int i = 0; i < ncn; i++) if (cn_scene(&cn[i]) == sc && cn_lane(&cn[i]) == l) { int n = cn_note(&cn[i]); if (n < a) a = n; if (n > b) b = n; }
+    if (a > b) { a = 60; b = 72; }
+    if (b - a < 12) { int m = (a + b) / 2; a = m - 6; b = m + 6; }
+    *lo = a; *hi = b;
+}
+/* a lane's step on HOME (this bar of it): 2 a note starts (h: its height 0..9), 3 a note held, 0 nothing */
 static int lane_cell(int l, int k, int *h)
 {
     *h = 4;
     switch (l) {
-    case LN_CHORD: {
-        const char *r = CPAT[cpat % NCPAT].s;
-        if (cpat == NCPAT - 1) return 0;
-        if (r[k] == 'x') return (k & 3) == 0 ? 2 : 1;
-        return CPAT[cpat].on_change ? 3 : 0;
-    }
-    case LN_PAD: {
-        const char *r = RPAT[arr.rpat % NRPAT].s;
-        if (arr.rpat == NRPAT - 1) return 0;
-        if (r[k] == 'x') return 2;
-        return RPAT[arr.rpat].gate == 0 ? 3 : 0;
-    }
-    case LN_BASS: {
-        char c = BPAT[arr.bpat % NBPAT].s[k];
-        if (c == 'x') { *h = 1; return 2; }
-        if (c == 'o') { *h = 7; return 2; }
-        return c == '=' ? 3 : 0;
-    }
-    case LN_ARP:
-        if (arp.mode == AM_OFF) return 0;
-        *h = (int)(k / AR_STEPS[arp.rate % NAR]) % 4 * 2 + 1;
-        return k % AR_STEPS[arp.rate % NAR] == 0 ? 1 : 0;
-    case LN_LEAD: {
-        uint32_t bar = clk.run && clk.steps ? (clk.steps - 1u) / NSTEP % 4u : (uint32_t)scene_cur * 0u;
-        int8_t v = lm[bar * NSTEP + (uint32_t)k];
-        if (v > LM_TIE) { *h = clamp(v + 2, 0, 9); return 2; }
-        return v == LM_TIE ? 3 : 0;
+    case LN_CHORD: case LN_PAD: case LN_BASS: case LN_ARP: case LN_LEAD: {
+        int sc = scene_cur & 3, L = clip_steps(sc, l), s = clip_bar_now(l) * NSTEP + k, kind = 0, lo, hi;
+        clip_range(l, &lo, &hi);
+        for (int i = 0; i < ncn; i++) {
+            const cn_t *c = &cn[i];
+            int d;
+            if (cn_scene(c) != sc || cn_lane(c) != l) continue;
+            d = (s - cn_st(c) + L) % L;
+            if (d == 0) { *h = (cn_note(c) - lo) * 9 / (hi - lo); return 2; }
+            if (d < cn_len(c)) { kind = 3; *h = (cn_note(c) - lo) * 9 / (hi - lo); }
+        }
+        return kind;
     }
     default:
         if (pat.on[D_KICK] >> k & 1u) { *h = 0; return 2; }
@@ -385,11 +388,7 @@ static void draw_home_panel(uint32_t now)
         box(10, y + 2, 3, 28, c, heard ? (age < 200u ? 256 : 170) : 50);
         cv_text(17, y + 1, &FONT_XS, LANE_NAME[l], heard ? c : RGB(90, 76, 130));
         t[0] = 0;                                                 /* under the name: its rhythm, the CHORD lane its chord */
-        if (l == LN_CHORD) { chord_name(&hx.ch[chord_now], t); t[6] = 0; }
-        else if (l == LN_LEAD) cat(t, lane_preset_name(LN_LEAD));
-        else if (l == LN_PAD) cat(t, RPAT[arr.rpat % NRPAT].tag);
-        else if (l == LN_BASS) cat(t, BPAT[arr.bpat % NBPAT].tag);
-        else if (l == LN_ARP) cat(t, AM_NAME[arp.mode % NAM]);
+        if (l < NML) cat(t, lane_preset_name(l));                  /* its sound */
         else cat(t, KIT_NAME[drm.kit]);
         t[9] = 0;
         cv_text(17, y + 15, &FONT_XS, t, heard ? C_SOFT : RGB(75, 60, 110));
@@ -914,6 +913,55 @@ static void draw_fx(void)
 
 /* ------------------------------------------------------------------ MIX */
 static void big_knob(float cx, float cy, float rad, int32_t v, uint16_t c, int bipolar);
+/* NOTES: a melodic lane's clip as a piano roll, its bars across, the playhead; REC blinking when it records */
+static void draw_notes(void)
+{
+    static const uint8_t TITLE_OF[NLANE] = {T_CHORDS, T_PAD, T_BASS, T_ARP, T_LEAD, T_DRUMS};
+    int l = lane_sel, sc = scene_cur & 3, L = clip_steps(sc, l), lo, hi, n = clip_count(sc, l);
+    uint16_t c = LANE_COL[l];
+    char t[48], val[4][12];
+    const char *nm[4] = {"BARS", "-", "-", "-"};
+    int32_t pos[4] = {L == 64 ? 100 : L == 32 ? 50 : 0, 0, 0, 0};
+    uint32_t play = clk.run && clk.steps > clk_org ? (clk.steps - 1u - clk_org) % (uint32_t)L : 0xFFFFu;
+    float sw = 224.0f / (float)L;
+    clip_range(l, &lo, &hi);
+    for (int k = 0; k < 4; k++) val[k][0] = 0;
+    catn(val[0], L / NSTEP); cat(val[1], "-"); cat(val[2], "-"); cat(val[3], "-");
+    if (l == LN_ARP) { nm[1] = "MODE"; nm[2] = "RATE"; val[1][0] = val[2][0] = 0; cat(val[1], AM_NAME[arp.mode % NAM]); cat(val[2], AR_NAME[arp.rate % NAR]); pos[1] = arp.mode * 100 / (NAM - 1); pos[2] = arp.rate * 50; }
+    t[0] = 0;
+    if (rec.on && rec.lane == l) cat(t, "REC . ");
+    if (clk.run && clk.steps <= clk_org) { cat(t, "COUNT-IN "); catn(t, 4 - (int)(clk.steps - 1u) / 4); cat(t, " . "); }
+    catn(t, n); cat(t, n == 1 ? " NOTE" : " NOTES"); cat(t, " . SCENE "); { char s2[2] = {(char)('A' + sc), 0}; cat(t, s2); }
+    for (S0 = 0; S0 < 240; S0 += SH) {
+        cv_begin(SW, SH, C_BLACK);
+        cv_oy = -S0; cv_y0 = 0; cv_y1 = SH;
+        header(TITLE_OF[l], c, t);
+        if (S0 < 200 && S0 + SH > 40) {
+            for (int b = 0; b <= L / NSTEP; b++) box(8 + (int32_t)((float)(b * NSTEP) * sw), 44, 1, 150, RGB(75, 22, 112), 256);   /* the bars */
+            for (int p = lo; p <= hi; p++)                              /* the black keys' rows, darker */
+                if ((1 << (p % 12)) & 0x54A) box(8, 190 - (p - lo) * 146 / (hi - lo + 1) - 146 / (hi - lo + 1), 224, 146 / (hi - lo + 1), RGB(14, 10, 30), 256);
+            if (play != 0xFFFFu) box(8 + (int32_t)((float)play * sw), 44, (int32_t)sw + 1, 150, c, 45);
+            for (int i = 0; i < ncn; i++) {
+                const cn_t *q = &cn[i];
+                int32_t x, w, y, hgt = 146 / (hi - lo + 1);
+                if (cn_scene(q) != sc || cn_lane(q) != l) continue;
+                x = 8 + (int32_t)((float)cn_st(q) * sw);
+                w = (int32_t)((float)cn_len(q) * sw) - 1;
+                if (x + w > 232) w = 232 - x;
+                y = 190 - (cn_note(q) - lo) * 146 / (hi - lo + 1) - hgt;
+                box(x, y, w < 2 ? 2 : w, hgt < 3 ? 3 : hgt, c, 230);
+                box(x, y, 2, hgt < 3 ? 3 : hgt, C_INK, 256);
+            }
+            if (!n) cv_text(120 - text_w(&FONT_XS, "REC TO RECORD, SEL+REC UNDO") / 2, 110, &FONT_XS, "REC TO RECORD, SEL+REC UNDO", C_SOFT);
+        }
+        footer(nm, pos, val, c, 0, 1);
+        finish_strip();
+        cv_blit(0, (uint32_t)S0);
+    }
+    S0 = 0;
+    cv_oy = 0;
+}
+
 static void draw_mix(uint32_t now)
 {
     static const uint8_t TITLE_OF[NLANE] = {T_CHORDS, T_PAD, T_BASS, T_ARP, T_LEAD, T_DRUMS};
@@ -1252,6 +1300,26 @@ static void knob(int e, int32_t d)
         else if (e == EN_K4) { perf.rise = (uint8_t)clamp((int32_t)perf.rise + d * 2, 0, 100); catn(v, perf.rise); app_say("RISE", v); }
         return;
     }
+    if (ui.stage == ST_NOTES) {                                   /* NOTES: SELECT the lane, K1 the clip's bars (the ARP: K2 mode, K3 rate) */
+        int l = lane_sel, sc = scene_cur & 3;
+        if (e == EN_SELECT) {
+            lane_sel = (uint8_t)clamp((int32_t)lane_sel + st, 0, NLANE - 1);
+            if (lane_sel == LN_DRUM) ui.stage = ST_SEQ;
+            app_say("NOTES", LANE_NAME[lane_sel]);
+            return;
+        }
+        if (e == EN_K1) {
+            static const uint8_t B[3] = {1, 2, 4};
+            int i = clen[sc][l] == 4 ? 2 : clen[sc][l] == 2 ? 1 : 0;
+            i = clamp(i + st, 0, 2);
+            clen[sc][l] = B[i];
+            catn(v, B[i]); cat(v, B[i] == 1 ? " BAR" : " BARS");
+            song_dirty = 1;
+            app_say("LENGTH", v);
+        } else if (e == EN_K2 && l == LN_ARP) { arp.mode = (uint8_t)clamp((int32_t)arp.mode + st, 0, NAM - 1); app_say("ARP", AM_NAME[arp.mode]); }
+        else if (e == EN_K3 && l == LN_ARP) { arp.rate = (uint8_t)clamp((int32_t)arp.rate + st, 0, NAR - 1); app_say("RATE", AR_NAME[arp.rate]); }
+        return;
+    }
     if (ui.stage == ST_MIX) {                                     /* MIX: the lane's level, pan, sends, rhythm */
         int l = lane_sel;
         if (e == EN_SELECT) { lane_sel = (uint8_t)clamp((int32_t)lane_sel + st, 0, NLANE - 1); app_say("MIX", LANE_NAME[lane_sel]); return; }
@@ -1380,21 +1448,33 @@ static void knob(int e, int32_t d)
 }
 
 /* a key on a lane's sound: its note from the key and the octave; let go, the note it started */
+/* recording the drums: a hit into the grid at the nearest step (it sounded live already, so not again this pass) */
+static void drum_rec(int d)
+{
+    float pos;
+    uint32_t q, bit;
+    if (!rec.on || rec.lane != LN_DRUM || !clk.run) return;
+    pos = (float)clk.steps - clk.to_next / step_len(clk.steps);
+    q = pos + 0.5f > 0.0f ? (uint32_t)(pos + 0.5f) : 0u;
+    if (q < clk_org) return;                          /* the count-in */
+    bit = 1u << (q % NSTEP);
+    if (!(pat.on[d] & bit)) { pat.on[d] = (uint16_t)(pat.on[d] | bit); if (q >= clk.steps) dr_fresh[d] = (uint16_t)(dr_fresh[d] | bit); }
+    song_dirty = 1;
+}
 static void lane_key(int l, uint32_t k, int on)
 {
     int n = 53 + (int)k + 12 * ui.koct;
     if (on) { ui.key_lane[k] = (int8_t)(l + 1); ui.key_note[k] = (int8_t)n; }
     else { if (!ui.key_lane[k]) return; l = ui.key_lane[k] - 1; n = ui.key_note[k]; ui.key_lane[k] = 0; }
     switch (l) {                                     /* each lane's register: the BASS two octaves down, the LEAD one up */
-    case LN_DRUM: if (on) drum_req[k % NDRUM] = 1; break;
-    case LN_ARP: if (on && clk.run) { ui.key_lane[k] = 0; break; } lane_live(l, n, on); break;   /* playing: the arp walks the keys held */
+    case LN_DRUM: if (on) { drum_req[k % NDRUM] = 1; drum_rec((int)(k % NDRUM)); } break;
     case LN_BASS: lane_live(l, n - 24, on); break;
     case LN_LEAD: lane_live(l, n + 12, on); break;
     default: lane_live(l, n, on); break;
     }
 }
 /* a lane's notes page (SEQ, EDIT on HOME): the drums' grid, the chords, the arp; the others' rhythm on MIX for now */
-static int lane_notes_stage(int l) { return l == LN_DRUM ? ST_SEQ : l == LN_CHORD ? ST_CHORDS : l == LN_ARP ? ST_ARP : ST_MIX; }
+static int lane_notes_stage(int l) { return l == LN_DRUM ? ST_SEQ : ST_NOTES; }
 static void lane_sound(int l)                       /* ENV: the lane's sound */
 {
     if (LANE_ENG[l] < 0) { ui.stage = ST_SEQ; return; }
@@ -1407,7 +1487,7 @@ static void input(void)
 {
     uint32_t keys = plat_keys(), btn = plat_buttons(), now = plat_ms(), lit = 0, leds;
     uint32_t kdown = keys & ~ui.keys, kup = ~keys & ui.keys, bdown = btn & ~ui.btn;
-    int sel_held = btn >> B_SEL & 1u;
+    int sel_held = btn >> B_SEL & 1u, stage0 = ui.stage;
     if (ui.stage == ST_INTRO) {
         uint32_t t = now - ui.t0;
         if ((kdown || bdown) && t > 300u) {                       /* any key or button: on to the home screen */
@@ -1438,13 +1518,25 @@ static void input(void)
             app_say("PAGE", lane_page_name(l, ui.spage));
         }
         else if ((bdown >> B_EDIT & 1u) && ui.stage == ST_MIX) ui.stage = (uint8_t)lane_notes_stage(lane_sel);   /* (ST_MIX: stays) */
+        if ((bdown >> B_EDIT & 1u) && ui.stage == ST_NOTES && stage0 == ST_NOTES) {            /* EDIT twice: the clip cleared */
+            if (ui.clear_at && now - ui.clear_at < 1500u) { clip_req_lane = lane_sel; clip_req = 3; ui.clear_at = 0; song_dirty = 1; app_say("CLEARED", LANE_NAME[lane_sel]); }
+            else { ui.clear_at = now ? now : 1u; app_say("EDIT AGAIN", "TO CLEAR THE CLIP"); }
+        }
         if ((bdown >> B_EDIT & 1u) && ui.stage == ST_SEQ) { ui.page ^= 1u; app_say("EDIT", ui.page ? "SNAP DRIVE GATE PAN" : "TUNE DECAY TONE LEVEL"); }
         if (bdown >> B_HOME & 1u) { if (ui.stage == ST_HOME) intro_start(); else ui.stage = ST_HOME; }
         if (bdown >> B_GLO & 1u) ui.stage = ui.stage == ST_SYS ? ST_HOME : ST_SYS;
         else if ((bdown >> B_EDIT & 1u) && ui.stage == ST_SYS) { bench_run(); app_say("BENCH", "DONE"); }
         if (bdown >> B_REC & 1u) {                                /* REC: on SONGS a new song; recording comes with the notes */
             if (ui.stage == ST_SONG) { song_defaults(); song_slot = ui.sslot; song_dirty = 1; app_say("NEW SONG", "SAVE TO KEEP"); }
-            else app_say("REC", "SOON: RECORDING");
+            else if (sel_held) {                                   /* SEL + REC: undo the last recording */
+                if (undo_ok) { clip_req = 2; song_dirty = 1; app_say("UNDO", "THE LAST RECORDING"); } else app_say("UNDO", "NOTHING TO UNDO");
+            } else if (rec.on) { clip_req = 1; app_say("REC", "STOPPED"); }
+            else {
+                rec_start(lane_sel);
+                if (!clk.run) { clk_org_req = NSTEP; clk_start = 1; }   /* from a stop: a bar's count-in first */
+                song_dirty = 1;
+                app_say("REC", LANE_NAME[lane_sel]);
+            }
         }
         if (bdown >> (B_OCTDN) & 1u || bdown >> B_OCTUP & 1u) {   /* OCT- / OCT+: the keys' octave */
             char o[8] = "";
@@ -1587,14 +1679,15 @@ static void input(void)
     }
     ui.keys = keys;
     ui.btn = btn;
-    leds = btn | (clk.run ? LED_PLAY_GREEN : 0u) | (ui.stage == ST_SEQ || ui.stage == ST_CHORDS ? 1u << B_SEQ : 0u) | (ui.stage == ST_SOUND ? 1u << B_ENV : 0u)
+    leds = btn | (clk.run ? LED_PLAY_GREEN : 0u) | (ui.stage == ST_SEQ || ui.stage == ST_CHORDS || ui.stage == ST_NOTES ? 1u << B_SEQ : 0u) | (ui.stage == ST_SOUND ? 1u << B_ENV : 0u)
          | (ui.stage == ST_FX ? 1u << B_FX : 0u) | (ui.stage == ST_MIX ? 1u << B_ARP : 0u) | (ui.stage == ST_SYS ? 1u << B_GLO : 0u)
          | (song_dirty ? 1u << B_SAVE : 0u) | (ui.stage == ST_PERF ? 1u << B_LFO : 0u)
+         | (rec.on && (now / 250u & 1u) ? 1u << B_REC : 0u)
          | (ui.koct < 0 ? 1u << B_OCTDN : 0u) | (ui.koct > 0 ? 1u << B_OCTUP : 0u) | (ui.stage == ST_SEQ && ui.page ? 1u << B_EDIT : 0u);
     {   /* a melodic lane's keys (SEL not held): the scale glowing, the chord playing brighter, the keys played lit */
         uint32_t dimk = 0, midk = 0;
         int ml = ui.stage == ST_SOUND ? ENG_LANE[ui.eng % 5u] : lane_sel;
-        if ((ui.stage == ST_HOME || ui.stage == ST_MIX || ui.stage == ST_SOUND) && ml != LN_DRUM && !(ui.btn >> B_SEL & 1u)) {
+        if ((ui.stage == ST_HOME || ui.stage == ST_MIX || ui.stage == ST_SOUND || ui.stage == ST_NOTES) && ml != LN_DRUM && !(ui.btn >> B_SEL & 1u)) {
             uint16_t pcs = chord_pcs(chord_now);
             for (uint32_t k = 0; k < NKEYS; k++) {
                 int pc = (int)((53u + k + 120u - hx.key) % 12u);
@@ -1668,6 +1761,7 @@ void app_frame(void)
         else if (ui.stage == ST_ARP) draw_arp();
         else if (ui.stage == ST_SYS) draw_sys();
         else if (ui.stage == ST_MIX) draw_mix(now);
+        else if (ui.stage == ST_NOTES) draw_notes();
         else if (ui.stage == ST_SONG) draw_songs();
         else if (ui.stage == ST_PERF) draw_perf(now);
         else draw_scene(ui.stage == ST_INTRO ? t : 100000u, now, ui.stage == ST_HOME);
@@ -1731,6 +1825,15 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "patch")) *got = LPN(LN_ARP);
     else if (!strcmp(what, "eng")) *got = lane_eng[sound_lane()];
     else if (!strcmp(what, "spage")) *got = ui.spage;
+    else if (!strcmp(what, "ncn")) *got = ncn;
+    else if (!strcmp(what, "pos100")) *got = (int)(clk_pos0 * 100.0f);
+    else if (!strcmp(what, "csteps")) *got = (int)clk.steps;
+    else if (!strcmp(what, "clipn")) *got = clip_count(scene_cur & 3, lane_sel);
+    else if (!strcmp(what, "rec")) *got = rec.on;
+    else if (!strcmp(what, "bars")) *got = clip_steps(scene_cur & 3, lane_sel) / NSTEP;
+    else if (!strcmp(what, "cst0")) *got = ncn ? cn_st(&cn[0]) : -1;
+    else if (!strcmp(what, "clen0")) *got = ncn ? cn_len(&cn[0]) : -1;
+    else if (!strcmp(what, "cnote0")) *got = ncn ? cn_note(&cn[0]) : -1;
     else if (!strncmp(what, "ctl", 3)) { int l = sound_lane(); *got = *lane_ctl(l, (ui.spage % lane_npage(l)) * 4 + atoi(what + 3) % 4); }   /* ctlK: knob K on the SOUND page */
     else if (!strcmp(what, "edited")) *got = LEDIT(sound_lane());
     else if (!strncmp(what, "fx", 2) && what[2] >= '0' && what[2] <= '9') *got = fxp[atoi(what + 2) % NFX];   /* fxN */
