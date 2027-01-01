@@ -10,6 +10,7 @@
  * The work: envelopes, glide, vibrato and the filter's coefficients every VA_CR samples, ramped in between where it
  * would click; the oscillators and the filter every sample. Included by app.c. */
 
+#include "dsp/vdsp.h"
 #define VA_CR 16                                     /* the control rate: every 16 samples */
 
 enum { VW_SAW, VW_PULSE, VW_TRI, VW_SINE, VW_NOISE, NVW };
@@ -266,18 +267,22 @@ static void va_render(const va_patch_t *pt, int lane, float *ol, float *or_, uin
     }
     for (int vi = 0; vi < NVL; vi++) {
         vav_t *v = &va_v[L][vi];
-        float ph1, ph2, phs, s1a, s2a, s1b, s2b, gl, gr, a0, aramp, inc1, inc2, incs, pw, a1, a2, a3;
-        uint32_t rng, i = 0;
+        va_run_t rs;
+        va_cfg_t cf;
+        uint32_t i = 0;
         if (v->note < 0) continue;
-        ph1 = v->ph1; ph2 = v->ph2; phs = v->phs; s1a = v->s1a; s2a = v->s2a; s1b = v->s1b; s2b = v->s2b; rng = v->rng;
-        a0 = v->a0; aramp = v->aramp; inc1 = v->inc1; inc2 = v->inc2; incs = v->incs; pw = v->pw; a1 = v->a1; a2 = v->a2; a3 = v->a3;
-        gl = v->gl * lvl * v->vel; gr = v->gr * lvl * v->vel;
+        rs.ph1 = v->ph1; rs.ph2 = v->ph2; rs.phs = v->phs; rs.s1a = v->s1a; rs.s2a = v->s2a; rs.s1b = v->s1b; rs.s2b = v->s2b;
+        rs.rng = v->rng; rs.a0 = v->a0; rs.aramp = v->aramp;
+        cf.w1 = w1; cf.w2 = w2; cf.sync = sync; cf.ftype = ftype; cf.m1 = m1; cf.m2 = m2; cf.msub = msub; cf.mnoise = mnoise;
+        cf.drive = drive; cf.dnorm = dnorm; cf.kres = kres;
+        cf.inc1 = v->inc1; cf.inc2 = v->inc2; cf.incs = v->incs; cf.pw = v->pw; cf.a1 = v->a1; cf.a2 = v->a2; cf.a3 = v->a3;
+        cf.gl = v->gl * lvl * v->vel; cf.gr = v->gr * lvl * v->vel;
         while (i < n) {
-            uint32_t m, iend;
+            uint32_t m;
             if (v->crc == 0) {
                 /* a control step: the gate, the envelopes, the glide, the wander, the LFO, the filter's coefficients */
                 float lf, pmul = 1.0f, cut, g, target;
-                a0 = v->aenv * (ldest == VD_AMP ? 1.0f - 0.5f * (lfo * lamt * v->lfade + lamt * v->lfade) : 1.0f);
+                rs.a0 = v->aenv * (ldest == VD_AMP ? 1.0f - 0.5f * (lfo * lamt * v->lfade + lamt * v->lfade) : 1.0f);
                 if (v->gate > 0) { v->gate -= VA_CR; if (v->gate <= 0 && v->ast < 3) { v->ast = 3; v->fst = 3; } }
                 switch (v->ast) {
                 case 0: v->aenv += aa; if (v->aenv >= 1.0f) { v->aenv = 1.0f; v->ast = 1; } break;
@@ -293,54 +298,32 @@ static void va_render(const va_patch_t *pt, int lane, float *ol, float *or_, uin
                 default: v->fenv -= v->fenv * frk; if (v->fenv < 1e-5f) v->fenv = 0.0f; break;
                 }
                 v->inc += (v->inc_to - v->inc) * glide;
-                if ((rng >> 26) == 0u) v->wan_to = va_rand(&rng);
+                if ((rs.rng >> 26) == 0u) v->wan_to = va_rand(&rs.rng);
                 v->wan += (v->wan_to - v->wan) * 0.003f;
                 v->lfade = fm_minf(v->lfade + lfade, 1.0f);
                 lf = lfo * lamt * v->lfade;
                 if (ldest == VD_PITCH) pmul = fm_exp2f(lf * 0.5f);                /* up to half an octave */
-                inc1 = v->inc * v->det * (1.0f + wan_d * v->wan) * pmul * o1mul;
-                inc2 = inc1 / o1mul * o2mul;
-                incs = inc1 * 0.5f;
-                pw = fm_clampf(pw0 + pwm * (ldest == VD_PWM ? lf : pws), 0.05f, 0.95f);
+                cf.inc1 = v->inc * v->det * (1.0f + wan_d * v->wan) * pmul * o1mul;
+                cf.inc2 = cf.inc1 / o1mul * o2mul;
+                cf.incs = cf.inc1 * 0.5f;
+                cf.pw = fm_clampf(pw0 + pwm * (ldest == VD_PWM ? lf : pws), 0.05f, 0.95f);
                 cut = cut0 * fm_exp2f(fenv_oct * v->fenv + ktrk * (float)(v->note - 60) / 12.0f + fvel * (v->vel - 0.7f)
                                       + (ldest == VD_CUT ? lf * 3.0f : 0.0f) + vint * 0.25f * v->cutv);
                 cut = fm_clampf(cut, 25.0f, 18000.0f);
                 g = fm_tanf(3.14159265f * cut / SR);
-                a1 = 1.0f / (1.0f + g * (g + kres)); a2 = g * a1; a3 = g * a2;
+                cf.a1 = 1.0f / (1.0f + g * (g + kres)); cf.a2 = g * cf.a1; cf.a3 = g * cf.a2;
                 target = v->aenv * (ldest == VD_AMP ? 1.0f - 0.5f * (lf + lamt * v->lfade) : 1.0f);
-                aramp = (target - a0) * (1.0f / VA_CR);
+                rs.aramp = (target - rs.a0) * (1.0f / VA_CR);
                 v->crc = VA_CR;
             }
             m = v->crc < n - i ? v->crc : n - i;
-            iend = i + m;
-            for (; i < iend; i++) {
-                float x, v1, v2, v3, y;
-                ph1 += inc1;
-                if (ph1 >= 1.0f) { ph1 -= 1.0f; if (sync) ph2 = ph1 * inc2 / inc1; }
-                ph2 += inc2; if (ph2 >= 1.0f) ph2 -= 1.0f;
-                phs += incs; if (phs >= 1.0f) phs -= 1.0f;
-                x = m1 * va_osc(w1, ph1, inc1, pw, &rng);
-                if (m2 > 0.0f) x += m2 * va_osc(w2, ph2, inc2, pw, &rng);
-                if (msub > 0.0f) { float t2 = phs + 0.5f; if (t2 >= 1.0f) t2 -= 1.0f; x += msub * ((phs < 0.5f ? 1.0f : -1.0f) + va_blep(phs, incs) - va_blep(t2, incs)); }
-                if (mnoise > 0.0f) x += mnoise * va_rand(&rng);
-                if (drive > 1.01f) x = soft(x * drive) * dnorm;
-                /* the filter (TPT state-variable): LP24 two low-passes, the resonance in the second */
-                v3 = x - s2a; v1 = a1 * s1a + a2 * v3; v2 = s2a + a2 * s1a + a3 * v3; s1a = 2.0f * v1 - s1a; s2a = 2.0f * v2 - s2a;
-                if (ftype == VF_LP24) {
-                    float u3 = v2 - s2b, u1 = a1 * s1b + a2 * u3, u2 = s2b + a2 * s1b + a3 * u3;
-                    s1b = 2.0f * u1 - s1b; s2b = 2.0f * u2 - s2b;
-                    y = u2;
-                } else y = ftype == VF_LP12 ? v2 : ftype == VF_BP ? v1 : x - kres * v1 - v2;
-                y *= a0;
-                a0 += aramp;
-                ol[i] += y * gl;
-                or_[i] += y * gr;
-            }
+            va_run(&rs, &cf, ol + i, or_ + i, m);
+            i += m;
             v->crc -= m;
         }
-        if (fm_fabsf(s1a) + fm_fabsf(s2a) + fm_fabsf(s1b) + fm_fabsf(s2b) < 1e-12f) s1a = s2a = s1b = s2b = 0.0f;   /* no denormals */
-        v->ph1 = ph1; v->ph2 = ph2; v->phs = phs; v->s1a = s1a; v->s2a = s2a; v->s1b = s1b; v->s2b = s2b; v->rng = rng;
-        v->a0 = a0; v->aramp = aramp; v->inc1 = inc1; v->inc2 = inc2; v->incs = incs; v->pw = pw; v->a1 = a1; v->a2 = a2; v->a3 = a3;
-        if (v->ast == 4 && a0 < 1e-4f) v->note = -1;       /* faded out: free */
+        if (fm_fabsf(rs.s1a) + fm_fabsf(rs.s2a) + fm_fabsf(rs.s1b) + fm_fabsf(rs.s2b) < 1e-12f) rs.s1a = rs.s2a = rs.s1b = rs.s2b = 0.0f;   /* no denormals */
+        v->ph1 = rs.ph1; v->ph2 = rs.ph2; v->phs = rs.phs; v->s1a = rs.s1a; v->s2a = rs.s2a; v->s1b = rs.s1b; v->s2b = rs.s2b; v->rng = rs.rng;
+        v->a0 = rs.a0; v->aramp = rs.aramp; v->inc1 = cf.inc1; v->inc2 = cf.inc2; v->incs = cf.incs; v->pw = cf.pw; v->a1 = cf.a1; v->a2 = cf.a2; v->a3 = cf.a3;
+        if (v->ast == 4 && rs.a0 < 1e-4f) v->note = -1;       /* faded out: free */
     }
 }

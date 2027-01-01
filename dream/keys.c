@@ -92,7 +92,6 @@ static void fm_from_kp(fm_patch_t *o, int i)
 /* ---------------------------------------------------------------- voices */
 #define NFV 6                                         /* a lane's FM voices */
 #define KT_N 512
-static float ktab[KT_N + 1];
 typedef struct {
     uint32_t ph[4];
     float env[4], inc, inc_to, fbz;
@@ -102,34 +101,22 @@ typedef struct {
     int32_t gate_left;                               /* samples until the note is let go (<0: held) */
     uint32_t age;
 } kvoice_t;
-static kvoice_t kv[NML][NFV] PLAT_POOL;
+#define NKVL (NML + 1)                                /* the melodic lanes, and the bench's */
+static kvoice_t kv[NKVL][NFV] PLAT_POOL;
 static uint32_t kv_clock;
-static float k_vib[NML];                              /* each lane's vibrato phase */
+static float k_vib[NKVL];                              /* each lane's vibrato phase */
 
 static void keys_init(void)
 {
-    for (int i = 0; i <= KT_N; i++) ktab[i] = fm_sinf(6.2831853f * (float)i / (float)KT_N);
+    vdsp_init();
     for (int l = 0; l < NML; l++) for (int i = 0; i < NFV; i++) kv[l][i].note = -1;
 }
 
-/* sine of a phase in 32-bit fixed point (a whole turn is 2^32, so it wraps by itself): the table, interpolated */
-static inline float ksin(uint32_t ph)
-{
-    uint32_t i = ph >> 23;                            /* 512 entries */
-    float f = (float)(ph & 0x7FFFFFu) * (1.0f / 8388608.0f);
-    return ktab[i] + (ktab[i + 1] - ktab[i]) * f;
-}
-#define KTURN 4294967296.0f                           /* a step (in turns) into phase units */
-/* a modulation (any number of turns, + or -) as a phase offset: only its fraction matters, so it never overflows */
-static inline uint32_t kturns(float m)
-{
-    float f = m - (float)(int32_t)m;                  /* -1 < f < 1 (|m| stays far below 2^31) */
-    return (uint32_t)(int32_t)(f * 2147483520.0f) * 2u;
-}
+#define KTURN 4294967296.0f                           /* a step (in turns) into phase units (the operators: dsp/vdsp.c) */
 
 /* mono and legato: the keys held on each lane, as ANALOG keeps them */
-static int8_t fm_stk[NML][VSTK];
-static uint8_t fm_nstk[NML], fm_mono[NML];
+static int8_t fm_stk[NKVL][VSTK];
+static uint8_t fm_nstk[NKVL], fm_mono[NKVL];
 static void fm_stk_drop(int l, int note)
 {
     int j = 0;
@@ -229,15 +216,15 @@ static void fm_render(const fm_patch_t *pt, int l, float *ol, float *or_, uint32
     /* the envelopes, the glide and the vibrato move every 8 samples (0.18 ms), ramped between: the operators every sample */
     for (int v = 0; v < NFV; v++) {
         kvoice_t *k = &kv[l][v];
-        uint32_t ph0 = k->ph[0], ph1 = k->ph[1], ph2 = k->ph[2], ph3 = k->ph[3];
-        float fbz = k->fbz;
+        fm_run_t rs;
         float e[4] = {k->env[0], k->env[1], k->env[2], k->env[3]};
         float gl = (1.0f - k->pan) * 0.5f * k->vel * lvl * cg, gr = (1.0f + k->pan) * 0.5f * k->vel * lvl * cg;
         float vm = 1.0f + velo * (k->vel - 0.8f);       /* velocity: brighter the harder */
         int32_t gate = k->gate_left;
         float vp = vibph;
-        const int m0 = mod[0], m1 = mod[1], m2 = mod[2];
         if (k->note < 0) continue;
+        rs.ph[0] = k->ph[0]; rs.ph[1] = k->ph[1]; rs.ph[2] = k->ph[2]; rs.ph[3] = k->ph[3]; rs.fbz = k->fbz; rs.fb = fb;
+        rs.gl = gl; rs.gr = gr; rs.m0 = mod[0]; rs.m1 = mod[1]; rs.m2 = mod[2]; rs.car = car;
         for (uint32_t i0 = 0; i0 < n; i0 += 8) {
             uint32_t i1 = i0 + 8 < n ? i0 + 8 : n, len = i1 - i0;
             float e0, e1, e2, e3, de0, de1, de2, de3, inc, a0, a1, a2, a3;
@@ -264,26 +251,14 @@ static void fm_render(const fm_patch_t *pt, int l, float *ol, float *or_, uint32
             i2r = (uint32_t)(inc * ratio[2] * KTURN); i3r = (uint32_t)(inc * ratio[3] * KTURN);
             a0 = amp[0] * ((car & 1) ? 1.0f : vm); a1 = amp[1] * ((car & 2) ? 1.0f : vm);
             a2 = amp[2] * ((car & 4) ? 1.0f : vm); a3 = amp[3] * ((car & 8) ? 1.0f : vm);
-            for (uint32_t i = i0; i < i1; i++) {
-                float o3, o2, o1, o0, x = 0.0f;
-                ph0 += i0r; ph1 += i1r; ph2 += i2r; ph3 += i3r;
-                /* operator 4 (with its feedback), then 3, 2, 1, each modulated as the algorithm says (in phase units) */
-                o3 = ksin(ph3 + kturns(fbz * fb)) * e3 * a3;
-                fbz = o3;
-                o2 = ksin(ph2 + ((m2 & 8) ? kturns(o3) : 0u)) * e2 * a2;
-                o1 = ksin(ph1 + (m1 ? kturns(((m1 & 8) ? o3 : 0.0f) + ((m1 & 4) ? o2 : 0.0f)) : 0u)) * e1 * a1;
-                o0 = ksin(ph0 + (m0 ? kturns(((m0 & 8) ? o3 : 0.0f) + ((m0 & 4) ? o2 : 0.0f) + ((m0 & 2) ? o1 : 0.0f)) : 0u)) * e0 * a0;
-                if (car & 1) x += o0;
-                if (car & 2) x += o1;
-                if (car & 4) x += o2;
-                if (car & 8) x += o3;
-                ol[i] += x * gl;
-                or_[i] += x * gr;
-                e0 += de0; e1 += de1; e2 += de2; e3 += de3;
-            }
+            rs.inc[0] = i0r; rs.inc[1] = i1r; rs.inc[2] = i2r; rs.inc[3] = i3r;
+            rs.e[0] = e0; rs.e[1] = e1; rs.e[2] = e2; rs.e[3] = e3;
+            rs.de[0] = de0; rs.de[1] = de1; rs.de[2] = de2; rs.de[3] = de3;
+            rs.a[0] = a0; rs.a[1] = a1; rs.a[2] = a2; rs.a[3] = a3;
+            fm_run(&rs, ol + i0, or_ + i0, len);
         }
-        k->ph[0] = ph0; k->ph[1] = ph1; k->ph[2] = ph2; k->ph[3] = ph3;
-        k->env[0] = e[0]; k->env[1] = e[1]; k->env[2] = e[2]; k->env[3] = e[3]; k->fbz = fbz;
+        k->ph[0] = rs.ph[0]; k->ph[1] = rs.ph[1]; k->ph[2] = rs.ph[2]; k->ph[3] = rs.ph[3];
+        k->env[0] = e[0]; k->env[1] = e[1]; k->env[2] = e[2]; k->env[3] = e[3]; k->fbz = rs.fbz;
         k->gate_left = gate;
         {
             int alive = 0;

@@ -1096,26 +1096,36 @@ static void draw_songs(void)
 static const char *const FPS_NAME[3] = {"30", "20", "15"};
 /* the benchmark (EDIT on SYSTEM): the ANALOG engine timed here, a heavy patch (two oscillators, sub, noise, LP24,
  * drive), in voices of a lane nobody plays (7); the fastest of 40 blocks, so the audio's interruptions don't count.
- * bench_us10[0]: one voice, [1]: four, in tenths of a microsecond a block */
+ * bench_us10[0]: one ANALOG voice, [1]: one FM voice, in tenths of a microsecond a block */
 static int32_t bench_us10[2] = {-1, -1};
-static void bench_run(void)
+static void bench_run(void)                  /* one voice of each engine, a heavy patch, the best of 40 blocks */
 {
     static float bl[APP_BLOCK], br[APP_BLOCK];
     static const va_patch_t bp = {{VW_SAW, 2, 30, 40, VW_SAW, 24, 58, 0, 80, 70, 40, 5, 55, 40, VF_LP24, 20, 10, 50, 60, 40,
                                    70, 50, 30, 20, 5, 50, 80, 45, 40, 0, VD_CUT, 30, VM_POLY, 0, 0, 40, 2, 30, 30, 70}};
-    for (int t = 0; t < 2; t++) {
-        uint32_t best = 0xFFFFFFFFu;
-        int nv = t ? 4 : 1;
-        for (int i = 0; i < nv; i++) va_on(&bp, 7, 48 + i * 4, 0.8f, -1, nv);
-        for (int r = 0; r < 40; r++) {
-            uint32_t t0 = plat_ticks24(), dt;
-            va_render(&bp, 7, bl, br, APP_BLOCK);
-            dt = plat_ticks24() - t0;
-            if (dt < best) best = dt;
-        }
-        for (int i = 0; i < NVL; i++) va_v[7][i].note = -1;
-        bench_us10[t] = (int32_t)(best * 10u / PLAT_TICKS_PER_US);
+    fm_patch_t fp;
+    uint32_t best = 0xFFFFFFFFu;
+    va_on(&bp, 7, 48, 0.8f, -1, 1);
+    for (int r = 0; r < 40; r++) {
+        uint32_t t0 = plat_ticks24(), dt;
+        va_render(&bp, 7, bl, br, APP_BLOCK);
+        dt = plat_ticks24() - t0;
+        if (dt < best) best = dt;
     }
+    for (int i = 0; i < NVL; i++) va_v[7][i].note = -1;
+    bench_us10[0] = (int32_t)(best * 10u / PLAT_TICKS_PER_US);
+    fm_from_kp(&fp, 1);                              /* FM: GLASS EP, on a lane of its own */
+    fm_on(&fp, NML, 60, 0.8f, -1, 1);
+    best = 0xFFFFFFFFu;
+    for (int r = 0; r < 40; r++) {
+        uint32_t t0 = plat_ticks24(), dt;
+        fm_render(&fp, NML, bl, br, APP_BLOCK);
+        dt = plat_ticks24() - t0;
+        if (dt < best) best = dt;
+    }
+    fm_lane_off(NML);
+    for (int i = 0; i < NFV; i++) kv[NML][i].note = -1;
+    bench_us10[1] = (int32_t)(best * 10u / PLAT_TICKS_PER_US);
 }
 
 static void draw_sys(void)
@@ -1158,10 +1168,12 @@ static void draw_sys(void)
                 }
                 else if (r == 4) { cat(v, save_state > 0 ? "SAVES" : save_state < 0 ? "SAVE FAILED" : "..."); cat(v, "  BOOT "); catn(v, (int32_t)set.boots); }
                 else if (bench_us10[0] < 0) cat(v, "EDIT: TIME A VOICE");
-                else {                                            /* a voice: its microseconds a block, its share of the budget */
-                    int32_t per = bench_us10[1] / 4, pct100 = per * 1000 / (int32_t)(APP_BLOCK * 1000000u / 44100u);   /* hundredths of % */
-                    catn(v, per / 10); cat(v, "."); catn(v, per % 10); cat(v, "US=");
-                    catn(v, pct100 / 100); cat(v, "."); catn(v, pct100 / 10 % 10); catn(v, pct100 % 10); cat(v, "% A VOICE");
+                else {                                            /* a voice of each engine: its share of a core's budget */
+                    for (int e = 0; e < 2; e++) {
+                        int32_t pct100 = bench_us10[e] * 1000 / (int32_t)(APP_BLOCK * 1000000u / 44100u);   /* hundredths of % */
+                        cat(v, e ? "  FM " : "AN ");
+                        catn(v, pct100 / 100); cat(v, "."); catn(v, pct100 / 10 % 10); catn(v, pct100 % 10); cat(v, "%");
+                    }
                 }
                 cv_text(84, y, &FONT_XS, v, r == 4 && save_state < 0 ? RGB(255, 80, 80) : C_INK);
             }
