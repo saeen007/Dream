@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
- * D.R.E.A.M: the lanes, and the notes they get. Every note any lane plays this block is an event here, at its sample:
+ * D.R.E.A.M.S: the lanes, and the notes they get. Every note any lane plays this block is an event here, at its sample:
  * the keys you play (queued by the main loop), the PAD and BASS following the chords, the ARP, the CHORD stabs, the
  * LEAD's hook. The first core makes the list before the block is rendered; then each lane renders its own voices,
  * meeting its events on the way (one lane on one core, so no voice is touched by both). Included by app.c, early. */

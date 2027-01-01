@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
- * D.R.E.A.M: the lanes. Six lanes, each a part of the song with its notes, its sound and its mix: CHORD (the
+ * D.R.E.A.M.S: the lanes. Six lanes, each a part of the song with its notes, its sound and its mix: CHORD (the
  * harmony and its stabs), PAD, BASS, ARP, LEAD, DRUM. Each melodic lane plays one of two engines, ANALOG (va.c) or
  * FM (keys.c), with its own patch for each (switching keeps both), its own voices and its own chorus; the presets
  * to start from are here. This file: their names, mute bits, pans, sounds, and where each keeps its level, its sends

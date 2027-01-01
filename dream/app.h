@@ -1,11 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
- * D.R.E.A.M: dreamwave / chillwave / synthwave firmware for the M-VAVE FM-1. Built on fm1-base (MPL-2.0).
+ * D.R.E.A.M.S: dreamwave / chillwave / synthwave firmware for the M-VAVE FM-1. Built on fm1-base (MPL-2.0).
  * This header is the app's half of the contract with the platform (device/unity.c, host/plat_host.c). */
 #pragma once
 #include <stdint.h>
 #include "plat.h"
 
-#define APP_NAME "D.R.E.A.M"
+#define APP_NAME "D.R.E.A.M.S"
 #define APP_SPLASH_RGB RGB(255, 46, 151)
 #define APP_SPLASH                       /* our own boot screen: the night sky the intro starts from */
 void app_splash(void);

@@ -1,8 +1,8 @@
-# D.R.E.A.M build settings (fm1-base tools/build.py)
+# D.R.E.A.M.S build settings (fm1-base tools/build.py)
 name = "DREAM"
 id_prefix = "FM-1_586243"      # "JUNAID" on a phone keypad: dev FM-1_58624300, releases FM-1_586243XXYYZZ (until 1.0: FM-1_37326)
 usb_manufacturer = "saeen007"
-usb_product = "D.R.E.A.M FM-1"
+usb_product = "D.R.E.A.M.S FM-1"
 o2 = []
 words = "words.tsv"
 cpu2 = true                    # the second core: the drums and the FM keys render there

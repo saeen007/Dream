@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
- * D.R.E.A.M: songs, scenes and the DREAM button.
+ * D.R.E.A.M.S: songs, scenes and the DREAM button.
  * A SONG is everything you hear: tempo, swing, key, every lane's sound (its engine, both its patches) and pan, the
  * FX, the drum kits, each scene's lead hook, and four SCENES (A..D). A scene
  * is a section: its drum pattern, its chords (each with a length and a push), the bass's and the pad's patterns, a

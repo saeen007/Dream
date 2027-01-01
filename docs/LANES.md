@@ -1,4 +1,4 @@
-# D.R.E.A.M 2: lanes
+# D.R.E.A.M.S 2: lanes
 
 A redesign around writing your own dreamwave songs. Decided with Junaid (2026-12-27):
 six lanes; CHORD has its own sound; PAD, BASS and ARP can follow the chords or play your own notes;
@@ -59,7 +59,7 @@ Every lane has the same three things:
 ## Memory
 
 A song with 6 lanes x 4 clips is bigger than one store object (3840 B), so a song takes two objects:
-4 song slots x 2 objects (the 8 objects D.R.E.A.M has). Clips hold notes as events (step, note, length, velocity).
+4 song slots x 2 objects (the 8 objects D.R.E.A.M.S has). Clips hold notes as events (step, note, length, velocity).
 Songs from 1.0 don't load in 2 (a different song).
 
 ## Using it now (layer 1, the lane core)

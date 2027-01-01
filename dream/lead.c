@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
- * D.R.E.A.M: the LEAD lane's hook (its sound is the lane's engine: lanes.c).
+ * D.R.E.A.M.S: the LEAD lane's hook (its sound is the lane's engine: lanes.c).
  * The hook: four bars of scale degrees for each scene (the default song writes one). On the beats a note that is not
  * in the chord playing moves to the nearest one that is, so a hook still fits after the chords, the key or a chord
  * key change. When you play the LEAD, the hook steps aside; it comes back a bar after you stop.

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
- * D.R.E.A.M: the clock and the drum pattern. 16 steps, a bit a step for each sound and a second bit for accents,
+ * D.R.E.A.M.S: the clock and the drum pattern. 16 steps, a bit a step for each sound and a second bit for accents,
  * swing on the off steps. The steps fall on their exact sample: app_render runs the sound in pieces up to each step.
  * Eight grooves to start from. Included by app.c. */
 

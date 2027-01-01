@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
- * D.R.E.A.M: the PAD and BASS lanes following the chord track. On each step: a new chord (on its step, or pushed
+ * D.R.E.A.M.S: the PAD and BASS lanes following the chord track. On each step: a new chord (on its step, or pushed
  * early) and the lanes' rhythms give note events (events.c): the PAD the chord voiced (voice_chord), in its rhythm
  * (held to the next, or stabbed); the BASS the chord's root, or its octave, in its pattern. Whatever engine the
  * lanes play. Also: the chords page hearing a slot (stopped), and what a stop or a mute lets go. Included by app.c. */

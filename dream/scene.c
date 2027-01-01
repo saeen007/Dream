@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
- * D.R.E.A.M: drawing: dithered 5-6-5 strips, glows, the planet scene (sky, stars, moons, sun, mountains, grid, astronaut) and the logo. Included by app.c (the unity build). */
+ * D.R.E.A.M.S: drawing: dithered 5-6-5 strips, glows, the planet scene (sky, stars, moons, sun, mountains, grid, astronaut) and the logo. Included by app.c (the unity build). */
 /* ================================================================= drawing === */
 /* The screen is drawn as two strips of 240 x 120 (the canvas holds 240 x 144). Every routine draws in screen
  * coordinates and keeps to the strip being drawn: S0 is its top row. Colours are 8-bit components; gradients are

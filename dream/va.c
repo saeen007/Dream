@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
- * D.R.E.A.M: ANALOG, a virtual-analog synth any melodic lane can play (think Juno-106, Jupiter-8, Prophet-5).
+ * D.R.E.A.M.S: ANALOG, a virtual-analog synth any melodic lane can play (think Juno-106, Jupiter-8, Prophet-5).
  * A voice: two oscillators (saw, pulse with PWM, triangle, sine, noise; every edge band-limited), osc 2 tuned by
  * semitones and cents and hard-synced on request, a square sub an octave down, noise; a drive into a resonant filter
  * (LP24, LP12, BP, HP) with its own ADSR, key tracking, velocity and LFO; an amp ADSR. Per lane: one LFO (sine,

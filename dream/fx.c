@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
- * D.R.E.A.M: the FX bus (the first core, after the parts are mixed).
+ * D.R.E.A.M.S: the FX bus (the first core, after the parts are mixed).
  * DELAY: a ping-pong tape delay synced to the tempo, at half rate (darker, half the memory), each repeat darkened and
  *        softly saturated; when its time changes it glides like tape.
  * REVERB: at the full rate: a pre-delay, four allpass diffusers (a hit blooms instead of echoing), then eight lines

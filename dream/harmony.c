@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
- * D.R.E.A.M: the chord track. A progression of 4 or 8 chords, one a bar, in a key; each chord a root and a quality
+ * D.R.E.A.M.S: the chord track. A progression of 4 or 8 chords, one a bar, in a key; each chord a root and a quality
  * (maj7, m9, 6, sus2 ...). Voicings stay close to the one before (voice leading) in three spreads. Eight
  * dreamwave progressions to start from. The pad plays the voicings, the bass the roots. Included by app.c. */
 

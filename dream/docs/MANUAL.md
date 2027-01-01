@@ -1,6 +1,6 @@
-# D.R.E.A.M 1.0 manual
+# D.R.E.A.M.S 1.0 manual
 
-D.R.E.A.M is a dreamwave, chillwave and synthwave groovebox for the M-VAVE FM-1: drums, chords, a Juno-style pad, a bass, an FM keys/arp, a monophonic lead and a tape-and-reverb FX bus, with a generator that rolls whole song ideas and a page for playing them live. Every sound is synthesised; there are no samples.
+D.R.E.A.M.S is a dreamwave, chillwave and synthwave groovebox for the M-VAVE FM-1: drums, chords, a Juno-style pad, a bass, an FM keys/arp, a monophonic lead and a tape-and-reverb FX bus, with a generator that rolls whole song ideas and a page for playing them live. Every sound is synthesised; there are no samples.
 
 ## Quick start
 1. Power on, press any key to skip the intro. You are on HOME, with a song ready.
@@ -11,10 +11,10 @@ D.R.E.A.M is a dreamwave, chillwave and synthwave groovebox for the M-VAVE FM-1:
 6. **LFO**: PERFORM. Sweep the FILTER, hold chord keys, hold TAPE to stop the music like a tape deck.
 7. **SAVE** keeps it (hold SAVE for the 8 song slots).
 
-D.R.E.A.M keeps its own songs in its own part of the flash: it doesn't read other firmwares' projects or samples, and installing another firmware afterwards works as usual.
+D.R.E.A.M.S keeps its own songs in its own part of the flash: it doesn't read other firmwares' projects or samples, and installing another firmware afterwards works as usual.
 
 ## The intro
-At power-on the night falls on a distant planet: stars, the sun rising over a neon grid, two moons, the astronaut, then the D.R.E.A.M logo. Press any key or button to skip it.
+At power-on the night falls on a distant planet: stars, the sun rising over a neon grid, two moons, the astronaut, then the D.R.E.A.M.S logo. Press any key or button to skip it.
 
 ## Everywhere
 | Control | What it does |

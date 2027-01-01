@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
- * D.R.E.A.M: PERFORM, the live tools (the first core, around the mix).
+ * D.R.E.A.M.S: PERFORM, the live tools (the first core, around the mix).
  * Macros: FILTER (a low-pass to the left of the middle, a high-pass to the right, on the whole mix), PUMP (the pad,
  * bass and keys duck on every kick), RISE (white noise swept upward, washed into the reverb), NIGHT (the FX's own).
  * Tricks, while a black key is held: FILL (a snare and tom roll), LOOP (the drums repeat the beat), TAPE (the mix

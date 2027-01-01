@@ -30,7 +30,7 @@ copy() {                                   # this repo's dream/ into fm1-base/dr
   mkdir -p "$APP"
   find "$APP" -mindepth 1 -maxdepth 1 ! -name build ! -name web -exec rm -rf {} +
   cp -r "$HERE/dream/." "$APP/"
-  echo "synced: D.R.E.A.M $(git -C "$HERE" log -1 --format='%h %s')"
+  echo "synced: D.R.E.A.M.S $(git -C "$HERE" log -1 --format='%h %s')"
 }
 
 fonts() { export X0X_FONTSET=chakra X0X_FONT_DIRS="$APP/fonts"; }   # the screen's fonts: Chakra Petch
@@ -86,7 +86,7 @@ release() {                                # ./sync.sh release X.Y: the package,
   fi
   if gh release view "v$v" -R saeen007/Dream >/dev/null 2>&1; then echo "the release v$v exists already"
   else
-    gh release create "v$v" "$HERE/releases/dream-$v.fwsc" -R saeen007/Dream -t "D.R.E.A.M $v" \
+    gh release create "v$v" "$HERE/releases/dream-$v.fwsc" -R saeen007/Dream -t "D.R.E.A.M.S $v" \
        $( [ -f "$notes" ] && echo -F "$notes" || echo -n "--generate-notes" ) && echo "released v$v"
   fi
   # GitHub Pages from docs/ (the browser version and the cheat sheet); already on: nothing changes

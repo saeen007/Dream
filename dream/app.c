@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
- * D.R.E.A.M: dreamwave / chillwave / synthwave firmware for the M-VAVE FM-1.
+ * D.R.E.A.M.S: dreamwave / chillwave / synthwave firmware for the M-VAVE FM-1.
  * Layer 1: the boot intro, the home scene (its grid rolls with the beat, its sun pulses on the kick), the drums and
  * the clock (pad.c's test pad still on the keys at home), the drum grid. Part of the unity build (device/unity.c,
  * host/plat_host.c), after the platform: gfx.c and announce.c are in scope. */

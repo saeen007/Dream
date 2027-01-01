@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
- * D.R.E.A.M: the drums. Eleven synthesised sounds a kit (no samples), three kits after the drum machines of the
+ * D.R.E.A.M.S: the drums. Eleven synthesised sounds a kit (no samples), three kits after the drum machines of the
  * era: LINN (tight and warm), DMX (punchy), DREAM 808 (long and soft). Every sound has eight controls, kept per kit:
  * TUNE, DECAY, TONE, LEVEL, SNAP (noise / click), DRIVE, GATE (the 80s gated room) and PAN. Adapted from AFTAB's
  * drums. Included by app.c. */

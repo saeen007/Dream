@@ -1,9 +1,9 @@
-# D.R.E.A.M
+# D.R.E.A.M.S
 
 Custom firmware for the M-VAVE FM-1, made for dreamwave, chillwave and synthwave.
 It is a pocket groovebox for coming up with song ideas and playing them live.
 
-![The D.R.E.A.M intro: an astronaut on a distant planet with two moons](dream/docs/img/intro.png)
+![The D.R.E.A.M.S intro: an astronaut on a distant planet with two moons](dream/docs/img/intro.png)
 
 **[Play it in your browser](https://saeen007.github.io/Dream/play/)** ·
 **[Cheat sheet](https://saeen007.github.io/Dream/cheatsheet.html)** ·
@@ -26,12 +26,12 @@ Every sound is synthesised in code: there are no samples.
 Download `dream-X.Y.fwsc` from the [latest release](https://github.com/saeen007/Dream/releases/latest) and install it with the FM-1 updater, as any firmware. **Back up your stock firmware first, and use it at your own risk.**
 
 - Tested on FM-1 units with both flash chips (Puya P25Q80 and UC25HQ80).
-- Installs from the stock V15 firmware and from other firmwares; the update loader is in the package, so other firmwares install again from D.R.E.A.M.
-- D.R.E.A.M keeps its songs in its own part of the flash. It doesn't read other firmwares' projects or samples.
+- Installs from the stock V15 firmware and from other firmwares; the update loader is in the package, so other firmwares install again from D.R.E.A.M.S.
+- D.R.E.A.M.S keeps its songs in its own part of the flash. It doesn't read other firmwares' projects or samples.
 - Firmware identity: `FM-1_586243…` (1.0 was `FM-1_37326…`).
 
 ## Build
-D.R.E.A.M builds on [fm1-base](https://github.com/charlesvestal/fm1-base). Use a **current** fm1-base: older ones can't save on newer FM-1 units (UC25HQ80 flash).
+D.R.E.A.M.S builds on [fm1-base](https://github.com/charlesvestal/fm1-base). Use a **current** fm1-base: older ones can't save on newer FM-1 units (UC25HQ80 flash).
 
     git -C ~/fm1-base pull && git -C ~/fm1-base submodule update --init --recursive
     git clone https://github.com/saeen007/Dream ~/Dream

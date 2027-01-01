@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
- * D.R.E.A.M: FM, and the ARP and CHORD lanes' notes.
+ * D.R.E.A.M.S: FM, and the ARP and CHORD lanes' notes.
  * FM:   four sine operators (the DX family's sound), eight algorithms; a deep patch any melodic lane can play: each
  *       operator's ratio, level, decay and sustain, the feedback, the brightness, attack, release, velocity, vibrato,
  *       detune, spread, poly / mono / legato with glide. Its eight starting sounds (electric pianos, bells, mallets,

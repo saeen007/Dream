@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The browser version for GitHub Pages: fm1-base's emulator build (tools/build.py dream --web, in dream/build/emu)
-copied to docs/play/ in D.R.E.A.M's colours, with its fonts.
+copied to docs/play/ in D.R.E.A.M.S's colours, with its fonts.
 Usage (from the repository's root): python3 dream/tools/make_play.py [path/to/fm1-base]"""
 import re, shutil, sys
 from pathlib import Path
@@ -12,7 +12,7 @@ EMU = EMU if (EMU / "app.wasm").exists() else FM1 / "dream" / "build" / "emu"
 OUT = ROOT / "docs" / "play"
 
 CSS = """
-/* D.R.E.A.M: the night palette (deep blacks, navy, purple; neon pink, magenta, cyan, orange, yellow) */
+/* D.R.E.A.M.S: the night palette (deep blacks, navy, purple; neon pink, magenta, cyan, orange, yellow) */
 @font-face { font-family: "Audiowide"; src: url("fonts/Audiowide-Regular.ttf") format("truetype"); font-display: swap; }
 :root, :root[data-theme], :root:not([data-theme="light"]) { --ground: #05040D; --ink: #EDE6FF; --muted: #B9A8E6; --rule: #2A0E4A;
         --accent: #FF2E97; --teal: #00F0FF; --card: #0B1033; --bad: #FF8A1F; --focus: #FFE53B; color-scheme: dark; }
@@ -23,7 +23,7 @@ h1 { font-family: "Audiowide", "Barlow Semi Condensed", sans-serif; font-weight:
 header p { color: #00F0FF; }
 """
 HEADER = """<header>
-  <h1>D.R.E.A.M</h1>
+  <h1>D.R.E.A.M.S</h1>
   <p>Dreamwave, chillwave and synthwave on the M-VAVE FM-1, in your browser. Press Switch on, then REC to roll a song idea.</p>
   <nav><a href="../cheatsheet.html">Cheat sheet</a><a href="https://github.com/saeen007/Dream/blob/main/dream/docs/MANUAL.md">Manual</a><a href="https://github.com/saeen007/Dream">Source</a></nav>
 </header>"""
@@ -41,7 +41,7 @@ for f in ["Audiowide-Regular.ttf", "Audiowide-OFL.txt", "ChakraPetch-Medium.ttf"
 s = (EMU / "index.html").read_text()
 s = s.replace("</style>", CSS + "</style>", 1)
 s = s.replace('href="../fonts/fonts.css"', 'href="fonts/fonts.css"')   # (the fonts beside the page, not fm1-base's web/fonts)
-s = re.sub(r"<title>[^<]*</title>", "<title>D.R.E.A.M - play in your browser</title>", s, count=1)
+s = re.sub(r"<title>[^<]*</title>", "<title>D.R.E.A.M.S - play in your browser</title>", s, count=1)
 s = re.sub(r"<header>\s*<h1>[^<]*</h1>\s*</header>", HEADER, s, count=1)
 (OUT / "index.html").write_text(s)
 print(f"docs/play/ from {EMU}")

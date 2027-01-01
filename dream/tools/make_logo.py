@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""Rasterise the D.R.E.A.M logo (Audiowide, OFL) into 4-bit masks for logo.h: the letters and their glow.
+"""Rasterise the D.R.E.A.M.S logo (Audiowide, OFL) into 4-bit masks for logo.h: the letters and their glow.
 Usage: python3 tools/make_logo.py fonts/Audiowide-Regular.ttf logo.h [preview.png]"""
 import sys
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
-TEXT, SIZE, W_MAX = "D.R.E.A.M", 39, 214
+TEXT, SIZE, W_MAX = "D.R.E.A.M.S", 39, 214
 font_path, out = sys.argv[1], sys.argv[2]
-f = ImageFont.truetype(font_path, SIZE)
-x0, y0, x1, y1 = f.getbbox(TEXT)
+while True:                                     # the biggest size that fits the screen
+    f = ImageFont.truetype(font_path, SIZE)
+    x0, y0, x1, y1 = f.getbbox(TEXT)
+    if x1 - x0 <= W_MAX: break
+    SIZE -= 1
 pad = 6                                         # room for the glow
 w, h = x1 - x0 + 2 * pad, y1 - y0 + 2 * pad
 assert w <= W_MAX + 2 * pad, w

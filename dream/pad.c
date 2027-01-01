@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
- * D.R.E.A.M: the intro's chime: 8 voices of three detuned saws, a shared low-pass, an FM bell (its echo: the FX bus). Included by app.c (the unity build). */
+ * D.R.E.A.M.S: the intro's chime: 8 voices of three detuned saws, a shared low-pass, an FM bell (its echo: the FX bus). Included by app.c (the unity build). */
 /* ==================================================================== sound === */
 /* A small pad: 8 voices of three detuned saws, one shared two-pole low-pass per side, an FM bell, and a dark
  * ping-pong delay. Enough for the boot swell and the keys' test pad; the real engines come in layers 1-4. */
