@@ -115,6 +115,7 @@ static void keys_init(void)
 /* a stretch's length as a float, and 1 / it: tables, since the FM-1 converts and divides in software */
 static const float K_FLEN[9] = {0.0f, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f};
 static const float K_RLEN[9] = {0.0f, 1.0f, 0.5f, 0.33333333f, 0.25f, 0.2f, 0.16666667f, 0.14285714f, 0.125f};
+#define KHALF 2147483520.0f                           /* half a turn, in phase units (the largest float under 2^31) */
 #define KTURN 4294967296.0f                           /* a step (in turns) into phase units (the operators: dsp/vdsp.c) */
 
 /* mono and legato: the keys held on each lane, as ANALOG keeps them */
@@ -258,8 +259,9 @@ static void fm_render(const fm_patch_t *pt, int l, float *ol, float *or_, uint32
             if (vp >= 1.0f) vp -= 1.0f;
             k->inc += (k->inc_to - k->inc) * glide;
             inc = k->inc * (1.0f + vib * sin01(vp));
-            i0r = (uint32_t)(inc * ratio[0] * KTURN); i1r = (uint32_t)(inc * ratio[1] * KTURN);   /* the steps, in phase units */
-            i2r = (uint32_t)(inc * ratio[2] * KTURN); i3r = (uint32_t)(inc * ratio[3] * KTURN);
+            /* the steps, in phase units: through a signed int (under half a turn a sample; a float to unsigned is slow on the FM-1) */
+            i0r = (uint32_t)(int32_t)(inc * ratio[0] * KHALF) * 2u; i1r = (uint32_t)(int32_t)(inc * ratio[1] * KHALF) * 2u;
+            i2r = (uint32_t)(int32_t)(inc * ratio[2] * KHALF) * 2u; i3r = (uint32_t)(int32_t)(inc * ratio[3] * KHALF) * 2u;
             a0 = amp[0] * ((car & 1) ? 1.0f : vm); a1 = amp[1] * ((car & 2) ? 1.0f : vm);
             a2 = amp[2] * ((car & 4) ? 1.0f : vm); a3 = amp[3] * ((car & 8) ? 1.0f : vm);
             rs.inc[0] = i0r; rs.inc[1] = i1r; rs.inc[2] = i2r; rs.inc[3] = i3r;

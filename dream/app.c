@@ -1178,7 +1178,7 @@ static void draw_sys(void)
                     cat(v, "D"); catn(v, drums_on());
                 }
                 else if (r == 4 && bench_us10[0] >= 0) {          /* after a BENCH: 256 of each operation, microseconds */
-                    static const char PL[8] = {'S', 'T', 'I', 'C', 'M', 'D', 'B', 'F'};
+                    static const char PL[8] = {'U', 'V', 'E', 'X', 'S', 'I', 'D', 'M'};
                     for (int w = 0; w < 8; w++) { char c2[2] = {PL[w], 0}; cat(v, c2); catn(v, probe_us10[w] / 10); cat(v, " "); }
                 }
                 else if (r == 4) { cat(v, save_state > 0 ? "SAVES" : save_state < 0 ? "SAVE FAILED" : "..."); cat(v, "  BOOT "); catn(v, (int32_t)set.boots); }

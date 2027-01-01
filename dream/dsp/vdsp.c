@@ -239,14 +239,14 @@ void vdsp_probe(int what)
     uint32_t ph = 12345u, u = 0u;
     int32_t k = 0;
     switch (what) {
-    case 0: for (int i = 0; i < 256; i++) { ph += 0x1234567u; acc += vd_ksin(ph); } break;          /* table sine */
-    case 1: for (int i = 0; i < 256; i++) { u += vd_turns(x); x += 0.013f; } acc = (float)u; break;   /* magic turns */
-    case 2: for (int i = 0; i < 256; i++) { k += (int32_t)x; x += 0.37f; } acc = (float)k; break;     /* float to int */
-    case 3: for (int i = 0; i < 256; i++) { acc += x > y ? 1.0f : -1.0f; x += 0.01f; } break;           /* compare */
-    case 4: for (int i = 0; i < 256; i++) { acc = acc * 0.999f + x; x += 0.01f; } break;               /* multiply-add */
-    case 5: for (int i = 0; i < 256; i++) { acc += y / x; x += 0.01f; } break;                          /* divide */
-    case 6: for (int i = 0; i < 256; i++) { vd_bits_t b; b.f = x; u += b.u; x += 0.01f; } acc = (float)u; break;   /* bits of a float */
-    default: for (int i = 0; i < 256; i++) { acc += (float)k; k += 3; } break;                          /* int to float */
+    case 0: for (int i = 0; i < 256; i++) { u += (uint32_t)(x * 1.0e9f); x += 0.013f; } acc = (float)(int32_t)u; break;   /* float to unsigned */
+    case 1: for (int i = 0; i < 256; i++) { acc += (float)u; u += 0x9E3779B9u; } break;                               /* unsigned to float */
+    case 2: for (int i = 0; i < 256; i++) { acc += fm_exp2f(x); x += 0.01f; } break;                                 /* fastmath's exp2 */
+    case 3: for (int i = 0; i < 256; i++) { acc += vd_exp2(x); x += 0.01f; } break;                                  /* the bit-built one */
+    case 4: for (int i = 0; i < 256; i++) { ph += 0x1234567u; acc += vd_ksin(ph); } break;                            /* table sine */
+    case 5: for (int i = 0; i < 256; i++) { k += (int32_t)x; x += 0.37f; } acc = (float)k; break;                     /* float to int */
+    case 6: for (int i = 0; i < 256; i++) { acc += y / x; x += 0.01f; } break;                                        /* divide */
+    default: for (int i = 0; i < 256; i++) { acc = acc * 0.999f + x; x += 0.01f; } break;                            /* multiply-add */
     }
     vdsp_sink = acc;
 }
