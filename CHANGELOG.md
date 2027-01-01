@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2.0-dev (branch v2-lanes): the lanes
+- The CHORD lane's own 16 presets, either engine (PRESET moves through them and switches the engine): DX RHODES, MIAMI POLY, JUNO CHORDS, OB BRASS, GLASS EP, PROPHET SOFT, CS80 SWELL, STRING MACHINE, TAPE KEYS, SUNSET STAB, VHS ORGAN, HALO POLY, SYNTH PIANO, FM BRASS, BELL KEYS, FM PAD; levels matched (peaks within 1 dB). FM is 4.4 dB louder on every lane.
 - D.R.E.A.M.S: the new name (the startup logo, the screen, USB).
 - Nothing plays by itself: a new song is empty, and each lane plays the clip you record into it (1, 2 or 4 bars a scene). REC records the selected lane quantised to 16ths (a bar's count-in from a stop), overdubs, SEL + REC undoes; NOTES (SEQ) shows the clip as a piano roll, K1 its bars, EDIT twice clears it. The CHORD lane plays a key's chord in the song's key; the ARP walks the keys held (live or recorded); the drums record into their grid. The PAD and BASS following the chords, the CHORD stabs, the LEAD's hook and the default groove are gone.
 - The FM-1's CPU: the synth voices' inner loops in an -O2 unit (dsp/vdsp.c), about 270 us a voice either engine; each lane's voices capped (CHORD 4, PAD 4, BASS 2, ARP 3, LEAD 2); the keys read between a frame's strips (no lag); the SYSTEM page's BENCH times a voice of each engine and the FPU's operations.

@@ -90,7 +90,7 @@ wait 200
 expect stage 8
 turn K1 -5
 wait 50
-expect llevel 45
+expect llevel 73
 turn K2 -10
 wait 50
 expect pan 22

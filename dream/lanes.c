@@ -47,10 +47,56 @@ static const struct { const char *name; va_patch_t p; } VAPS[NVAPS] = {
     {"ARP PLUCK",     {{1, 2, 40, 0,   0, 36, 50, 0,  70, 30, 0, 0,   40, 35, 0, 0,   0, 45, 0, 30,    78, 50, 40, 0,   0, 50, 0, 45,    50, 0, 0, 0,   0, 0, 0, 0,   2, 10, 10, 70}}},
     {"CRYSTAL ARP",   {{3, 3, 0, 0,    2, 43, 50, 0,  70, 40, 0, 0,   80, 0, 1, 0,    0, 50, 30, 50,   50, 0, 0, 0,     0, 55, 20, 60,   50, 0, 0, 0,   0, 0, 0, 0,   2, 10, 10, 70}}},
 };
-static const char *lane_preset_name(int l) { return lane_eng[l] == E_FM ? KP[LPN(l) % NKP].name : VAPS[LPN(l) % NVAPS].name; }
-static int lane_npreset(int l) { return lane_eng[l] == E_FM ? NKP : NVAPS; }
-static void lane_load_preset(int l, int i)          /* a preset into the lane's patch for its engine */
+/* a lane's own presets (made for it, either engine: ANALOG's 40 controls, FM's first 28); lanes without their own
+ * list still use the two engines' lists above */
+typedef struct { const char *name; uint8_t eng; uint8_t p[NVP]; } lpreset_t;
+#define NCHDP 16
+static const lpreset_t CHDP[NCHDP] = {   /* CHORD: keys, polys, brass and strings for four-note sevenths (no unison: 4 voices) */
+    /*                       OSC 1          OSC 2          MIX            FILTER         FILTER ENV     MOD            AMP            LFO            VOICE         COLOUR */
+    {"DX RHODES",     E_FM,     {3, 0, 50, 83,  2, 100, 82, 0,  2, 42, 76, 0,  2, 70, 79, 0,  18, 16, 59, 0,  0, 64, 40, 15,  30, 50, 0, 0}},
+    {"MIAMI POLY",    E_ANALOG, {0, 2, 0, 0,    0, 24, 57, 0,   75, 70, 10, 0, 52, 20, 0, 15, 0, 72, 45, 65,  62, 45, 30, 0,  2, 72, 85, 65,  45, 0, 2, 6,   0, 0, 0, 0,   2, 35, 20, 64}},
+    {"JUNO CHORDS",   E_ANALOG, {1, 2, 25, 45,  1, 24, 50, 0,   85, 0, 35, 2,  50, 15, 0, 5,  0, 70, 50, 60,  60, 40, 20, 0,  5, 72, 90, 70,  50, 0, 2, 0,   0, 0, 0, 0,   1, 25, 20, 50}},
+    {"OB BRASS",      E_ANALOG, {0, 2, 0, 0,    0, 24, 56, 0,   80, 75, 0, 0,  42, 15, 0, 20, 50, 70, 60, 60, 68, 40, 50, 60, 45, 65, 85, 60, 78, 0, 0, 5,   0, 0, 0, 0,   0, 30, 15, 64}},
+    {"GLASS EP",      E_FM,     {3, 0, 50, 78,  2, 100, 84, 10, 8, 22, 74, 0,  5, 45, 81, 0,  12, 12, 65, 0,  0, 67, 40, 15,  30, 50, 0, 0}},
+    {"PROPHET SOFT",  E_ANALOG, {0, 2, 0, 0,    1, 24, 53, 0,   70, 60, 20, 0, 50, 20, 1, 0,  55, 75, 60, 70, 58, 45, 25, 0, 55, 72, 85, 72, 40, 0, 2, 10,  0, 0, 0, 0,   2, 30, 25, 50}},
+    {"CS80 SWELL",    E_ANALOG, {0, 2, 0, 0,    0, 24, 58, 0,   75, 75, 0, 0,  45, 25, 0, 10, 75, 80, 70, 80, 64, 40, 40, 70, 75, 80, 90, 82, 76, 0, 0, 8,   0, 0, 0, 0,   2, 40, 25, 62}},
+    {"STRING MACHINE",E_ANALOG, {0, 2, 0, 0,    0, 36, 52, 0,   75, 55, 0, 3,  60, 5, 1, 0,   0, 60, 100, 80, 50, 40, 0, 0,  62, 70, 95, 78, 40, 0, 2, 0,   0, 0, 0, 0,   3, 40, 30, 60}},
+    {"TAPE KEYS",     E_ANALOG, {2, 2, 0, 0,    3, 36, 50, 0,   80, 35, 0, 6,  55, 10, 1, 0,  0, 75, 20, 60,  60, 55, 40, 0,  2, 80, 30, 65,  20, 0, 0, 6,   0, 0, 0, 0,   1, 70, 80, 79}},
+    {"SUNSET STAB",   E_ANALOG, {0, 2, 0, 0,    0, 24, 56, 0,   80, 70, 0, 0,  38, 25, 0, 25, 0, 55, 10, 55,  72, 40, 50, 0,  0, 58, 0, 55,   50, 0, 0, 0,   0, 0, 0, 0,   2, 20, 15, 99}},
+    {"VHS ORGAN",     E_ANALOG, {1, 2, 0, 0,    1, 36, 51, 0,   75, 45, 30, 0, 60, 5, 1, 0,   0, 50, 100, 40, 50, 20, 0, 0,  20, 50, 100, 45, 35, 0, 0, 8,  0, 0, 0, 0,   1, 60, 60, 45}},
+    {"HALO POLY",     E_ANALOG, {2, 2, 0, 0,    3, 43, 50, 0,   80, 40, 0, 0,  75, 10, 1, 0,  0, 60, 60, 70,  52, 40, 20, 0,  30, 75, 80, 80, 45, 0, 2, 5,   0, 0, 0, 0,   2, 30, 20, 66}},
+    {"SYNTH PIANO",   E_ANALOG, {0, 2, 0, 0,    1, 24, 53, 0,   75, 50, 20, 0, 35, 20, 0, 10, 0, 78, 15, 55,  75, 60, 50, 0,  0, 82, 15, 60,  50, 0, 0, 0,   0, 0, 0, 0,   1, 25, 20, 76}},
+    {"FM BRASS",      E_FM,     {1, 33, 50, 64, 2, 100, 75, 80, 2, 55, 73, 60, 5, 20, 73, 50, 2, 25, 73, 50, 49, 64, 40, 15, 30, 50, 0, 0}},
+    {"BELL KEYS",     E_FM,     {2, 0, 45, 59,  2, 100, 86, 0,  8, 50, 80, 0,  5, 55, 82, 0,  14, 20, 72, 0,  0, 70, 40, 10,  35, 50, 0, 0}},
+    {"FM PAD",        E_FM,     {4, 17, 50, 52, 2, 90, 83, 80,  5, 50, 83, 70, 0, 60, 83, 80, 2, 30, 87, 60,  75, 77, 40, 15,  30, 50, 0, 0}},
+};
+static const lpreset_t *lane_list(int l, int *n)     /* a lane's own presets, or none */
 {
+    if (l == LN_CHORD) { *n = NCHDP; return CHDP; }
+    *n = 0;
+    return 0;
+}
+static const char *lane_preset_name(int l)
+{
+    int n;
+    const lpreset_t *pl = lane_list(l, &n);
+    if (pl) return pl[LPN(l) % n].eng == lane_eng[l] ? pl[LPN(l) % n].name : lane_eng[l] == E_FM ? "FM" : "ANALOG";
+    return lane_eng[l] == E_FM ? KP[LPN(l) % NKP].name : VAPS[LPN(l) % NVAPS].name;
+}
+static int lane_npreset(int l) { int n; return lane_list(l, &n) ? n : lane_eng[l] == E_FM ? NKP : NVAPS; }
+static void lane_load_preset(int l, int i)          /* a preset into the lane's patch for its engine (a lane's own: its engine too) */
+{
+    int n;
+    const lpreset_t *pl = lane_list(l, &n);
+    if (pl) {
+        const lpreset_t *q = &pl[((i % n) + n) % n];
+        lane_eng[l] = q->eng;
+        if (q->eng == E_FM) for (int k = 0; k < NFP; k++) lane_fm[l].p[k] = (uint8_t)clamp(q->p[k], 0, FPD[k].max);
+        else for (int k = 0; k < NVP; k++) lane_va[l].p[k] = (uint8_t)clamp(q->p[k], 0, VP[k].max);
+        LPN(l) = (uint8_t)(((i % n) + n) % n);
+        LEDIT(l) = 0;
+        return;
+    }
     if (lane_eng[l] == E_FM) { i = clamp(i, 0, NKP - 1); fm_from_kp(&lane_fm[l], i); }
     else { i = clamp(i, 0, NVAPS - 1); lane_va[l] = VAPS[i].p; }
     LPN(l) = (uint8_t)i;
@@ -72,11 +118,20 @@ static void lanes_sound_defaults(void)
     static const char *const FM0[NML] = {"DX RHODES", "FM PAD", "DX BASS", "GLASS EP", "PLUCK"};
     static const uint8_t ENG0[NML] = {E_FM, E_ANALOG, E_ANALOG, E_FM, E_ANALOG};
     for (int l = 0; l < NML; l++) {
+        int n;
+        if (lane_list(l, &n)) {                      /* its own list: its first ANALOG and first FM, the first of all on */
+            int first_va = -1, first_fm = -1;
+            const lpreset_t *pl = lane_list(l, &n);
+            for (int i = 0; i < n; i++) { if (pl[i].eng == E_FM && first_fm < 0) first_fm = i; if (pl[i].eng == E_ANALOG && first_va < 0) first_va = i; }
+            if (first_va >= 0) lane_load_preset(l, first_va);
+            if (first_fm >= 0) lane_load_preset(l, first_fm);
+            lane_load_preset(l, 0);
+            continue;
+        }
         lane_eng[l] = E_ANALOG; lane_load_preset(l, va_preset(VA0[l]));
         lane_eng[l] = E_FM; lane_load_preset(l, fm_preset(FM0[l]));
         lane_eng[l] = ENG0[l];
     }
-    lane_fm[LN_CHORD].p[FP_LEVEL] = 55;
 }
 /* the control i of a lane's patch for its engine, and how many it has */
 static uint8_t *lane_ctl(int l, int i) { return lane_eng[l] == E_FM ? &lane_fm[l].p[i % NFP] : &lane_va[l].p[i % NVP]; }

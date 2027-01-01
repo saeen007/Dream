@@ -204,7 +204,7 @@ static void fm_render(const fm_patch_t *pt, int l, float *ol, float *or_, uint32
     const int algo = c[FP_ALGO] & 7;
     const uint8_t *mod = K_MOD[algo], car = K_CAR[algo];
     const float bright = fm_exp2f(((float)c[FP_BRIGHT] - 50.0f) / 50.0f * 1.5f), fb = (float)c[FP_FB] / 100.0f * 0.6f;
-    const float vib = (float)c[FP_VIB] / 100.0f * 0.006f, lvl = (float)c[FP_LEVEL] / 100.0f * 0.30f;
+    const float vib = (float)c[FP_VIB] / 100.0f * 0.006f, lvl = (float)c[FP_LEVEL] / 100.0f * 0.50f;
     const float velo = (float)c[FP_VELO] / 100.0f * 2.0f;
     const float glide = c[FP_GLIDE] < 2 ? 1.0f : 1.0f - fm_expf(-8.0f * 3.0f / SR / (0.004f + (float)c[FP_GLIDE] * (float)c[FP_GLIDE] * 0.00004f));
     const float ta = va_time(c[FP_ATK]) * 0.5f, tr = va_time(c[FP_REL]);

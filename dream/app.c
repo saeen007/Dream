@@ -1415,7 +1415,11 @@ static void knob(int e, int32_t d)
         }
         if (e == EN_PRESET) {
             int n = lane_npreset(l), i = LEDIT(l) && st < 0 ? LPN(l) : (LPN(l) + n + st) % n;   /* (back first undoes the edits) */
-            lane_load_preset(l, i);
+            {
+                int e0 = lane_eng[l];
+                lane_load_preset(l, i);
+                if (lane_eng[l] != e0) { ui.spage = 0; fm_lane_off(l); va_lane_off(l); }   /* the preset's engine */
+            }
             app_say(LANE_NAME[l], lane_preset_name(l));
             return;
         }
@@ -1855,6 +1859,7 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "eng")) *got = lane_eng[sound_lane()];
     else if (!strcmp(what, "spage")) *got = ui.spage;
     else if (!strcmp(what, "ncn")) *got = ncn;
+    else if (!strcmp(what, "cpreset")) *got = LPN(LN_CHORD);
     else if (!strcmp(what, "pos100")) *got = (int)(clk_pos0 * 100.0f);
     else if (!strcmp(what, "csteps")) *got = (int)clk.steps;
     else if (!strcmp(what, "clipn")) *got = clip_count(scene_cur & 3, lane_sel);
