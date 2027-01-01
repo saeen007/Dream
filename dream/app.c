@@ -92,8 +92,9 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     amutes = (uint8_t)(mutes | (solo ? (uint8_t)(~solo & M_ALL) : 0u));
     for (int l = 0; l < NLANE; l++) {                /* each lane's pan: its left and right gains; its sends */
         float p = ((float)lane_pan[l] - 50.0f) / 50.0f;
-        pg[l][0] = p > 0.0f ? 1.0f - p : 1.0f;
-        pg[l][1] = p < 0.0f ? 1.0f + p : 1.0f;
+        static const float LANE_GAIN[NLANE] = {1.0f, 1.0f, 2.8f, 2.2f, 2.2f, 1.0f};   /* one note at a time sits with the chords */
+        pg[l][0] = (p > 0.0f ? 1.0f - p : 1.0f) * LANE_GAIN[l];
+        pg[l][1] = (p < 0.0f ? 1.0f + p : 1.0f) * LANE_GAIN[l];
         if (l < NML) { sd[l] = (float)*lane_send(l, 0) / 100.0f; sv[l] = (float)*lane_send(l, 1) / 100.0f; }
     }
     if (n > APP_BLOCK)
@@ -944,7 +945,7 @@ static void draw_notes(void)
     uint16_t c = LANE_COL[l];
     char t[48], val[4][12];
     const char *nm[4] = {"BARS", "-", "-", "-"};
-    int32_t pos[4] = {L == 64 ? 100 : L == 32 ? 50 : 0, 0, 0, 0};
+    int32_t pos[4] = {L == 128 ? 100 : L == 64 ? 67 : L == 32 ? 33 : 0, 0, 0, 0};
     uint32_t play = clk.run && clk.steps > clk_org ? (clk.steps - 1u - clk_org) % (uint32_t)L : 0xFFFFu;
     float sw = 224.0f / (float)L;
     clip_range(l, &lo, &hi);
@@ -1336,9 +1337,9 @@ static void knob(int e, int32_t d)
             return;
         }
         if (e == EN_K1) {
-            static const uint8_t B[3] = {1, 2, 4};
-            int i = clen[sc][l] == 4 ? 2 : clen[sc][l] == 2 ? 1 : 0;
-            i = clamp(i + st, 0, 2);
+            static const uint8_t B[4] = {1, 2, 4, 8};
+            int i = clen[sc][l] == 8 ? 3 : clen[sc][l] == 4 ? 2 : clen[sc][l] == 2 ? 1 : 0;
+            i = clamp(i + st, 0, 3);
             clen[sc][l] = B[i];
             catn(v, B[i]); cat(v, B[i] == 1 ? " BAR" : " BARS");
             song_dirty = 1;

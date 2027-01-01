@@ -3,7 +3,7 @@ wait 400
 tap SEL
 wait 300
 expect scene 0
-expect lpatch 6
+expect lpatch 0
 shot lead_home_stopped.png
 tap PLAY
 wav lead.wav
@@ -48,10 +48,10 @@ expect stage 4
 shot lead_sound.png
 turn PRESET 1
 wait 50
-expect lpatch 7
+expect lpatch 1
 turn PRESET 3
 wait 50
-expect lpatch 10
+expect lpatch 4
 turn K1 -6
 wait 2700
 wavstop

@@ -35,7 +35,7 @@ wait 300
 expect stage 4
 turn PRESET 2
 wait 50
-expect patch 3
+expect patch 2
 shot sound_arp.png
 wait 1000
 wavstop

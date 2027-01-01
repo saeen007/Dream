@@ -57,6 +57,10 @@ shot notes.png
 turn K1 1
 wait 50
 expect bars 2
+turn K1 2
+wait 50
+expect bars 8
+shot notes_8bars.png
 tap EDIT
 wait 100
 tap EDIT

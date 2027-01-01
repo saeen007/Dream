@@ -13,32 +13,31 @@
 static volatile int8_t scene_cur;                    /* (song.c: the scene playing) */
 
 #define NCLIPN 560                                   /* the song's notes, every clip's */
-typedef struct { uint8_t a, b, note, vel; } cn_t;    /* a: start | scene << 6; b: length - 1 | lane << 6; note: | lane bit 2 */
+typedef struct { uint32_t w; } cn_t;                 /* start (7 bits) | length - 1 (7) | note (7) | lane (3) | scene (2) | velocity / 2 (6) */
 static cn_t cn[NCLIPN];
 static uint16_t ncn;
-static uint8_t clen[NSCENE][NML];                    /* each clip's length in bars: 1, 2 or 4 */
+static uint8_t clen[NSCENE][NML];                    /* each clip's length in bars: 1, 2, 4 or 8 */
 static uint8_t cn_fresh[NCLIPN];                     /* recorded ahead of the playhead: not played again this pass */
 
-static inline int cn_st(const cn_t *c) { return c->a & 63; }
-static inline int cn_scene(const cn_t *c) { return c->a >> 6; }
-static inline int cn_len(const cn_t *c) { return (c->b & 63) + 1; }
-static inline int cn_lane(const cn_t *c) { return (c->b >> 6) | ((c->note >> 7) << 2); }
-static inline int cn_note(const cn_t *c) { return c->note & 127; }
-static inline int clip_steps(int sc, int l) { int b = clen[sc & 3][l]; return (b == 2 || b == 4 ? b : 1) * NSTEP; }
+static inline int cn_st(const cn_t *c) { return (int)(c->w & 127u); }
+static inline int cn_len(const cn_t *c) { return (int)(c->w >> 7 & 127u) + 1; }
+static inline int cn_note(const cn_t *c) { return (int)(c->w >> 14 & 127u); }
+static inline int cn_lane(const cn_t *c) { return (int)(c->w >> 21 & 7u); }
+static inline int cn_scene(const cn_t *c) { return (int)(c->w >> 24 & 3u); }
+static inline int cn_vel(const cn_t *c) { return (int)(c->w >> 26) * 2 + 1; }
+static inline int clip_steps(int sc, int l) { int b = clen[sc & 3][l]; return (b == 2 || b == 4 || b == 8 ? b : 1) * NSTEP; }
 
 static int clip_add(int sc, int l, int st, int len, int note, int vel)   /* its index, -1 when the pool is full */
 {
     cn_t *c;
     if (ncn >= NCLIPN) return -1;
     c = &cn[ncn];
-    c->a = (uint8_t)((st & 63) | (sc & 3) << 6);
-    c->b = (uint8_t)(((len - 1) & 63) | (l & 3) << 6);
-    c->note = (uint8_t)((note & 127) | ((l >> 2) & 1) << 7);
-    c->vel = (uint8_t)vel;
+    c->w = (uint32_t)(st & 127) | (uint32_t)((len - 1) & 127) << 7 | (uint32_t)(note & 127) << 14 | (uint32_t)(l & 7) << 21
+         | (uint32_t)(sc & 3) << 24 | (uint32_t)((vel >> 1) & 63) << 26;
     cn_fresh[ncn] = 0;
     return ncn++;
 }
-static void clip_set_len(int i, int len) { cn[i].b = (uint8_t)((cn[i].b & 0xC0u) | ((len - 1) & 63)); }
+static void clip_set_len(int i, int len) { cn[i].w = (cn[i].w & ~(127u << 7)) | (uint32_t)((len - 1) & 127) << 7; }
 static int clip_count(int sc, int l)
 {
     int n = 0;
@@ -223,7 +222,7 @@ static void clip_block(void)
             if (cn_fresh[i]) { cn_fresh[i] = 0; continue; }
             if (amutes & BIT[l]) continue;
             gate = (int32_t)(sl * (float)cn_len(c) * 0.96f);
-            v = (float)c->vel * (1.0f / 127.0f);
+            v = (float)cn_vel(c) * (1.0f / 127.0f);
             if (l == LN_CHORD) chord_key_on(ev_at[e], cn_note(c), v, gate);
             else lev_add(ev_at[e], l, 1, cn_note(c), v, gate);
             act_n[l == LN_CHORD ? 5 : l == LN_PAD ? 2 : l == LN_BASS ? 1 : 3]++;
