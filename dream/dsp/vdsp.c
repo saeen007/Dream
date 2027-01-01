@@ -7,7 +7,6 @@
  * table's fraction are made from the bits, the modulation turned into a phase by a magic-number add, the divisions
  * done at the control rate (the reciprocals come in). */
 #include "vdsp.h"
-#include "fastmath.h"
 
 float vdsp_ktab[VDSP_KT_N + 1];
 
@@ -17,7 +16,6 @@ void vdsp_init(void)
 }
 
 /* ------------------------------------------------------------------ ANALOG */
-typedef union { float f; uint32_t u; } vd_bits_t;
 static inline float vd_rand(uint32_t *r)             /* -1..1, from the top bits: 2..4 as a float's mantissa, less 3 */
 {
     vd_bits_t b;

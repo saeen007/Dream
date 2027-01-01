@@ -194,6 +194,11 @@ static int fm_voices(int l) { int c = 0; for (int i = 0; i < NFV; i++) c += kv[l
 /* a lane's FM voices into l[], r[] (n samples), on whichever core renders the lane */
 static void fm_render(const fm_patch_t *pt, int l, float *ol, float *or_, uint32_t n)
 {
+    {   /* no voices: nothing to work out (its sums are software routines on the FM-1) */
+        int any = 0;
+        for (int v = 0; v < NFV && !any; v++) any = kv[l][v].note >= 0;
+        if (!any) return;
+    }
     const uint8_t *c = pt->p;
     const int algo = c[FP_ALGO] & 7;
     const uint8_t *mod = K_MOD[algo], car = K_CAR[algo];
@@ -272,7 +277,8 @@ static void fm_render(const fm_patch_t *pt, int l, float *ol, float *or_, uint32
             if (!alive) k->note = -1;
         }
     }
-    for (uint32_t i = 0; i < n; i++) { vibph += 5.2f / SR; if (vibph >= 1.0f) vibph -= 1.0f; }
+    vibph += 5.2f / SR * (float)n;
+    if (vibph >= 1.0f) vibph -= 1.0f;
     k_vib[l] = vibph;
 }
 
