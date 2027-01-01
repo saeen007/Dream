@@ -56,7 +56,9 @@ static float dbl[APP_BLOCK], dbr[APP_BLOCK], dbs[APP_BLOCK];   /* the drums' own
 static float lnb[NML][2][APP_BLOCK] PLAT_POOL;                            /* each melodic lane's sound, left and right */
 static volatile uint32_t drum_job_n;
 static uint8_t two_cores;
-static const uint8_t LANES_CORE2[2] = {LN_CHORD, LN_ARP}, LANES_CORE1[3] = {LN_PAD, LN_BASS, LN_LEAD};   /* about as many voices each side (the drums on the second) */
+/* the second core: the drums and three lanes; the first: two lanes and the FX (of the block before: they overlap) */
+static const uint8_t LANES_CORE2[3] = {LN_CHORD, LN_ARP, LN_LEAD}, LANES_CORE1[2] = {LN_PAD, LN_BASS};
+static uint32_t tm_l1, tm_wait, tm_fx;               /* the first core's time a block: its lanes, waiting for the second, the FX (us) */
 
 static void drum_job(uint32_t arg)
 {
@@ -71,12 +73,18 @@ static void drum_job(uint32_t arg)
         if (at > i) { drum_render(dbl + i, dbr + i, dbs + i, at - i); i = at; }
         if (e < ev_n) step_play(ev_step[e]);
     }
-    for (int k = 0; k < 2; k++) lane_render(LANES_CORE2[k], lnb[LANES_CORE2[k]][0], lnb[LANES_CORE2[k]][1], n);
+    for (int k = 0; k < 3; k++) lane_render(LANES_CORE2[k], lnb[LANES_CORE2[k]][0], lnb[LANES_CORE2[k]][1], n);
 }
 
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
-    static float pl[APP_BLOCK], pr[APP_BLOCK], dl[APP_BLOCK], dr[APP_BLOCK], sl[APP_BLOCK], sr[APP_BLOCK], rv[APP_BLOCK];
+    /* the mix of this block, and of the one before (its FX run while the second core renders this one): one block late */
+    static float pl[APP_BLOCK], pr[APP_BLOCK], mix[2][5][APP_BLOCK];
+    static uint8_t cur;
+    static uint32_t prev_n;
+    float *dl = mix[cur][0], *dr = mix[cur][1], *sl = mix[cur][2], *sr = mix[cur][3], *rv = mix[cur][4];
+    float *ol = mix[cur ^ 1u][0], *or_ = mix[cur ^ 1u][1];
+    uint32_t t0, t1;
     float gain = (float)master_q12 / 4096.0f * 8000000.0f;
     const float drm_d = (float)fxp[FX_DRM_D] / 100.0f, drm_r = (float)fxp[FX_DRM_R] / 100.0f;
     float pg[NLANE][2], sd[NML], sv[NML];
@@ -99,12 +107,22 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     drum_job_n = n;
     plat_cpu2_sync();
     on2 = two_cores && plat_cpu2_on() && plat_cpu2_run(drum_job, 0);
+    t0 = plat_ticks24();
+    if (on2) {                                       /* the block before: its FX, now, beside the second core */
+        float *const *q = (float *const[5]){mix[cur ^ 1u][0], mix[cur ^ 1u][1], mix[cur ^ 1u][2], mix[cur ^ 1u][3], mix[cur ^ 1u][4]};
+        if (prev_n != n) for (int b = 0; b < 5; b++) for (uint32_t k = 0; k < n; k++) q[b][k] = 0.0f;   /* (a new length: silence once) */
+        fx_process(q[0], q[1], q[2], q[3], q[4], n);
+        perf_master(q[0], q[1], n);
+    }
+    t1 = plat_ticks24(); tm_fx = (t1 - t0) / PLAT_TICKS_PER_US;
     for (uint32_t k = 0; k < n; k++)
         pl[k] = pr[k] = 0.0f;
     pad_render(pl, pr, n);                           /* the intro's chime and bell (pad.c) */
-    for (int k = 0; k < 3; k++) lane_render(LANES_CORE1[k], lnb[LANES_CORE1[k]][0], lnb[LANES_CORE1[k]][1], n);
+    for (int k = 0; k < 2; k++) lane_render(LANES_CORE1[k], lnb[LANES_CORE1[k]][0], lnb[LANES_CORE1[k]][1], n);
+    t0 = plat_ticks24(); tm_l1 = (t0 - t1) / PLAT_TICKS_PER_US;
     if (!on2 || plat_cpu2_wait() != 0)
         drum_job(0);                                 /* one core, or the second dropped it: here */
+    tm_wait = (plat_ticks24() - t0) / PLAT_TICKS_PER_US;
     {   /* PUMP: the kicks of this block duck the pad, the bass, the arp and the chords */
         uint16_t kicks[MAX_EV];
         int nk = 0;
@@ -125,12 +143,16 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         dl[k] = l0; dr[k] = r0; sl[k] = s0; sr[k] = s1; rv[k] = v0;
     }
     perf_rise(dl, dr, rv, n);                        /* RISE: noise into the mix and the reverb */
-    fx_process(dl, dr, sl, sr, rv, n);
-    perf_master(dl, dr, n);                          /* FILTER and TAPE on the finished mix */
+    if (!on2) {                                      /* one core: this block's FX, here, and out */
+        fx_process(dl, dr, sl, sr, rv, n);
+        perf_master(dl, dr, n);                      /* FILTER and TAPE on the finished mix */
+        ol = dl; or_ = dr;
+    } else cur ^= 1u;                                /* two: out goes the block before (its FX done); this one's next time */
+    prev_n = n;
     for (uint32_t k = 0; k < n; k++) {
         gain_now += (gain - gain_now) * 0.004f;
-        lr[2 * k] = (int32_t)(soft(dl[k] * 1.1f) * gain_now);
-        lr[2 * k + 1] = (int32_t)(soft(dr[k] * 1.1f) * gain_now);
+        lr[2 * k] = (int32_t)(soft(ol[k] * 1.1f) * gain_now);
+        lr[2 * k + 1] = (int32_t)(soft(or_[k] * 1.1f) * gain_now);
     }
 }
 
@@ -251,6 +273,7 @@ static struct {
     uint8_t last_chord, sslot, have[NSONG];
     uint32_t save_down;
     uint32_t clear_at;                               /* NOTES: EDIT once, then again within 1.5 s clears the clip */
+    uint32_t frame_ms;                               /* the last frame took (SYSTEM) */
     int8_t koct;                          /* the keys' octave (OCT- / OCT+): -2 .. +2 */
     uint8_t mpage;                        /* the MIX page's knob page */
     int8_t key_lane[NKEYS], key_note[NKEYS];   /* what each key held started (a lane + 1, its note): let go on it */
@@ -1223,7 +1246,11 @@ static void draw_sys(void)
                     continue;
                 }
                 if (r == 1) { catn(v, (int32_t)plat_xruns()); }
-                else if (r == 2) { cat(v, two_cores && plat_cpu2_on() ? "2" : "1  (THE SECOND IS OFF)"); }
+                else if (r == 2) {                                /* the cores; the first's time a block (of 5805 us): lanes, waiting, FX; a frame's */
+                    cat(v, two_cores && plat_cpu2_on() ? "2  " : "1  ");
+                    cat(v, "L"); catn(v, (int32_t)tm_l1); cat(v, " W"); catn(v, (int32_t)tm_wait); cat(v, " F"); catn(v, (int32_t)tm_fx);
+                    cat(v, "  FR"); catn(v, (int32_t)ui.frame_ms); cat(v, "MS");
+                }
                 else if (r == 3) {                                /* the voices playing: each lane's, by its first letter */
                     static const char LET[NML] = {'C', 'P', 'B', 'A', 'L'};
                     for (int l = 0; l < NML; l++) { char c2[3] = {LET[l], 0, 0}; cat(v, c2); catn(v, lane_voices(l)); cat(v, " "); }
@@ -1754,6 +1781,7 @@ void app_frame(void)
         ui.last_draw = now;
         ui.frame++;
         strip_poll = 1;
+        ui.frame_ms = plat_ms();
         if (ui.stage == ST_SEQ) draw_seq(now);
         else if (ui.stage == ST_CHORDS) draw_chords();
         else if (ui.stage == ST_SOUND) draw_sound();
@@ -1766,6 +1794,7 @@ void app_frame(void)
         else if (ui.stage == ST_PERF) draw_perf(now);
         else draw_scene(ui.stage == ST_INTRO ? t : 100000u, now, ui.stage == ST_HOME);
         strip_poll = 0;
+        ui.frame_ms = plat_ms() - ui.frame_ms;
     }
 }
 
