@@ -81,7 +81,7 @@ typedef struct {
     float inc1, inc2, incs, pw, a1, a2, a3, a0, aramp;
 } vav_t;
 #define NVLANE 8                                     /* the lanes with ANALOG voices: the five melodic, and the bench's */
-static vav_t va_v[NVLANE][NVL];
+static vav_t va_v[NVLANE][NVL] PLAT_POOL;
 static uint32_t va_age;
 static struct { float ph, sh, pwph; uint32_t rng; } va_lfo[NVLANE];   /* a lane's LFO, and its PWM sweep (0.6 Hz) */
 

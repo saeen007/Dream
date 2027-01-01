@@ -52,7 +52,7 @@ static void settings_load(void)
  * both itself. Each lane renders only on its own core, so no voice is touched by both. */
 static float gain_now;
 static float dbl[APP_BLOCK], dbr[APP_BLOCK], dbs[APP_BLOCK];   /* the drums' own buffers: only the second core's job writes them */
-static float lnb[NML][2][APP_BLOCK];                            /* each melodic lane's sound, left and right */
+static float lnb[NML][2][APP_BLOCK] PLAT_POOL;                            /* each melodic lane's sound, left and right */
 static volatile uint32_t drum_job_n;
 static uint8_t two_cores;
 static const uint8_t LANES_CORE2[3] = {LN_CHORD, LN_ARP, LN_LEAD}, LANES_CORE1[2] = {LN_PAD, LN_BASS};

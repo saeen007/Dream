@@ -15,7 +15,7 @@ typedef struct {
     int32_t gate;                                    /* samples it is held (<0: until let go) */
 } lev_t;
 #define NLEV 128
-static lev_t lev[NLEV];
+static lev_t lev[NLEV] PLAT_POOL;
 static int lev_n;
 
 static void lev_add(uint32_t at, int lane, int on, int note, float vel, int32_t gate)

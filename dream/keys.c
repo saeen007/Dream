@@ -102,7 +102,7 @@ typedef struct {
     int32_t gate_left;                               /* samples until the note is let go (<0: held) */
     uint32_t age;
 } kvoice_t;
-static kvoice_t kv[NML][NFV];
+static kvoice_t kv[NML][NFV] PLAT_POOL;
 static uint32_t kv_clock;
 static float k_vib[NML];                              /* each lane's vibrato phase */
 

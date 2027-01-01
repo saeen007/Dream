@@ -81,10 +81,10 @@ static const char *lane_page_name(int l, int pg) { return lane_eng[l] == E_FM ? 
 
 /* ------------------------------------------------------------- the render */
 #define LCH_N 512
-static float lch_buf[NML][LCH_N];                   /* each lane's chorus (ANALOG's COLOUR: I, II, I+II) */
+static float lch_buf[NML][LCH_N] PLAT_POOL;                   /* each lane's chorus (ANALOG's COLOUR: I, II, I+II) */
 static uint32_t lch_w[NML];
 static float lch_ph[NML];
-static float lane_scope[NML][120];                  /* each lane's sound, the last of it (the SOUND page's scope) */
+static float lane_scope[NML][120] PLAT_POOL;                  /* each lane's sound, the last of it (the SOUND page's scope) */
 
 static void lane_apply(int l, const lev_t *e)
 {
