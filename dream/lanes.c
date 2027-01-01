@@ -56,8 +56,13 @@ static void lane_load_preset(int l, int i)          /* a preset into the lane's 
     LPN(l) = (uint8_t)i;
     LEDIT(l) = 0;
 }
-static int va_preset(const char *name) { for (int i = 0; i < NVAPS; i++) if (!strcmp(VAPS[i].name, name)) return i; return 0; }
-static int fm_preset(const char *name) { for (int i = 0; i < NKP; i++) if (!strcmp(KP[i].name, name)) return i; return 0; }
+static int name_is(const char *a, const char *b)    /* the device has no strcmp */
+{
+    while (*a && *a == *b) { a++; b++; }
+    return *a == *b;
+}
+static int va_preset(const char *name) { for (int i = 0; i < NVAPS; i++) if (name_is(VAPS[i].name, name)) return i; return 0; }
+static int fm_preset(const char *name) { for (int i = 0; i < NKP; i++) if (name_is(KP[i].name, name)) return i; return 0; }
 
 /* a lane's sound at the start: CHORD a Rhodes, PAD the Juno pad, BASS the Moog bass, ARP a glass EP, LEAD the neon saw.
  * Each lane's other engine starts from a sound that suits it too */
