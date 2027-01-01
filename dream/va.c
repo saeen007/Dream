@@ -275,7 +275,8 @@ static void va_render(const va_patch_t *pt, int lane, float *ol, float *or_, uin
         rs.rng = v->rng; rs.a0 = v->a0; rs.aramp = v->aramp;
         cf.w1 = w1; cf.w2 = w2; cf.sync = sync; cf.ftype = ftype; cf.m1 = m1; cf.m2 = m2; cf.msub = msub; cf.mnoise = mnoise;
         cf.drive = drive; cf.dnorm = dnorm; cf.kres = kres;
-        cf.inc1 = v->inc1; cf.inc2 = v->inc2; cf.incs = v->incs; cf.pw = v->pw; cf.a1 = v->a1; cf.a2 = v->a2; cf.a3 = v->a3;
+        cf.inc1 = v->inc1; cf.inc2 = v->inc2; cf.incs = v->incs; cf.pw = v->pw;
+        cf.rinc1 = v->inc1 > 0.0f ? 1.0f / v->inc1 : 0.0f; cf.rinc2 = v->inc2 > 0.0f ? 1.0f / v->inc2 : 0.0f; cf.rincs = 2.0f * cf.rinc1; cf.a1 = v->a1; cf.a2 = v->a2; cf.a3 = v->a3;
         cf.gl = v->gl * lvl * v->vel; cf.gr = v->gr * lvl * v->vel;
         while (i < n) {
             uint32_t m;
@@ -306,6 +307,7 @@ static void va_render(const va_patch_t *pt, int lane, float *ol, float *or_, uin
                 cf.inc1 = v->inc * v->det * (1.0f + wan_d * v->wan) * pmul * o1mul;
                 cf.inc2 = cf.inc1 / o1mul * o2mul;
                 cf.incs = cf.inc1 * 0.5f;
+                cf.rinc1 = 1.0f / cf.inc1; cf.rinc2 = 1.0f / cf.inc2; cf.rincs = 2.0f * cf.rinc1;
                 cf.pw = fm_clampf(pw0 + pwm * (ldest == VD_PWM ? lf : pws), 0.05f, 0.95f);
                 cut = cut0 * fm_exp2f(fenv_oct * v->fenv + ktrk * (float)(v->note - 60) / 12.0f + fvel * (v->vel - 0.7f)
                                       + (ldest == VD_CUT ? lf * 3.0f : 0.0f) + vint * 0.25f * v->cutv);

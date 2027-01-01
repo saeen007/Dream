@@ -1,7 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * D.R.E.A.M.S: the synth voices' inner loops (vdsp.h). Each stage runs over the stretch on its own (the oscillators
  * into a buffer, then the drive, the filter, the amp), each loop with one job and no choices inside, so the few
- * registers the FM-1's core has hold what that loop needs. */
+ * registers the FM-1's core has hold what that loop needs.
+ * The FM-1's FPU adds, multiplies and compares; a conversion between float and int, or a division, is a call to a
+ * software routine (a hundred cycles and more). So nothing here converts or divides per sample: the noise and the
+ * table's fraction are made from the bits, the modulation turned into a phase by a magic-number add, the divisions
+ * done at the control rate (the reciprocals come in). */
 #include "vdsp.h"
 #include "fastmath.h"
 
@@ -13,11 +17,18 @@ void vdsp_init(void)
 }
 
 /* ------------------------------------------------------------------ ANALOG */
-static inline float vd_rand(uint32_t *r) { *r = *r * 1664525u + 1013904223u; return (float)(int32_t)*r * (1.0f / 2147483648.0f); }
-static inline float vd_blep(float t, float dt)
+typedef union { float f; uint32_t u; } vd_bits_t;
+static inline float vd_rand(uint32_t *r)             /* -1..1, from the top bits: 2..4 as a float's mantissa, less 3 */
 {
-    if (t < dt) { t /= dt; return t + t - t * t - 1.0f; }
-    if (t > 1.0f - dt) { t = (t - 1.0f) / dt; return t * t + t + t + 1.0f; }
+    vd_bits_t b;
+    *r = *r * 1664525u + 1013904223u;
+    b.u = 0x40000000u | (*r >> 9);
+    return b.f - 3.0f;
+}
+static inline float vd_blep(float t, float dt, float rdt)   /* rdt: 1 / dt */
+{
+    if (t < dt) { t *= rdt; return t + t - t * t - 1.0f; }
+    if (t > 1.0f - dt) { t = (t - 1.0f) * rdt; return t * t + t + t + 1.0f; }
     return 0.0f;
 }
 static inline float vd_sin01(float ph)
@@ -25,17 +36,17 @@ static inline float vd_sin01(float ph)
     float x = ph < 0.5f ? ph : ph - 1.0f, p = 8.0f * x - 16.0f * x * fm_fabsf(x);
     return 0.225f * (p * fm_fabsf(p) - p) + p;
 }
-static inline float vd_soft(float x)
+static inline float vd_soft(float x)                 /* a cubic: slope 1 through 0, level at 1 from 1.5 on */
 {
-    if (x > 3.0f) return 1.0f;
-    if (x < -3.0f) return -1.0f;
-    return x * (27.0f + x * x) / (27.0f + 9.0f * x * x);
+    if (x > 1.5f) return 1.0f;
+    if (x < -1.5f) return -1.0f;
+    return x - 0.148148148f * x * x * x;
 }
-static inline float vd_osc(int w, float ph, float dt, float pw, uint32_t *rng)
+static inline float vd_osc(int w, float ph, float dt, float rdt, float pw, uint32_t *rng)
 {
     switch (w) {
-    case VD_W_SAW: return 2.0f * ph - 1.0f - vd_blep(ph, dt);
-    case VD_W_PULSE: { float t2 = ph - pw; if (t2 < 0.0f) t2 += 1.0f; return (ph < pw ? 1.0f : -1.0f) + vd_blep(ph, dt) - vd_blep(t2, dt); }
+    case VD_W_SAW: return 2.0f * ph - 1.0f - vd_blep(ph, dt, rdt);
+    case VD_W_PULSE: { float t2 = ph - pw; if (t2 < 0.0f) t2 += 1.0f; return (ph < pw ? 1.0f : -1.0f) + vd_blep(ph, dt, rdt) - vd_blep(t2, dt, rdt); }
     case VD_W_TRI: return ph < 0.5f ? 4.0f * ph - 1.0f : 3.0f - 4.0f * ph;
     case VD_W_SINE: return vd_sin01(ph);
     default: return vd_rand(rng);
@@ -43,20 +54,20 @@ static inline float vd_osc(int w, float ph, float dt, float pw, uint32_t *rng)
 }
 
 /* one oscillator added into x: its wave chosen once, then a plain loop */
-static void osc_add(float *x, float *php, float inc, int w, float pw, float amt, uint32_t *rng, uint32_t m)
+static void osc_add(float *x, float *php, float inc, float rinc, int w, float pw, float amt, uint32_t *rng, uint32_t m)
 {
     float p = *php;
     uint32_t i;
     switch (w) {
     case VD_W_SAW:
-        for (i = 0; i < m; i++) { p += inc; if (p >= 1.0f) p -= 1.0f; x[i] += amt * (2.0f * p - 1.0f - vd_blep(p, inc)); }
+        for (i = 0; i < m; i++) { p += inc; if (p >= 1.0f) p -= 1.0f; x[i] += amt * (2.0f * p - 1.0f - vd_blep(p, inc, rinc)); }
         break;
     case VD_W_PULSE:
         for (i = 0; i < m; i++) {
             float t2;
             p += inc; if (p >= 1.0f) p -= 1.0f;
             t2 = p - pw; if (t2 < 0.0f) t2 += 1.0f;
-            x[i] += amt * ((p < pw ? 1.0f : -1.0f) + vd_blep(p, inc) - vd_blep(t2, inc));
+            x[i] += amt * ((p < pw ? 1.0f : -1.0f) + vd_blep(p, inc, rinc) - vd_blep(t2, inc, rinc));
         }
         break;
     case VD_W_TRI:
@@ -84,26 +95,26 @@ void va_run(va_run_t *s, const va_cfg_t *c, float *ol, float *or_, uint32_t m)
         float p1 = s->ph1, p2 = s->ph2;
         for (i = 0; i < m; i++) {
             p1 += c->inc1;
-            if (p1 >= 1.0f) { p1 -= 1.0f; p2 = p1 * c->inc2 / c->inc1; }
+            if (p1 >= 1.0f) { p1 -= 1.0f; p2 = p1 * c->inc2 * c->rinc1; }
             p2 += c->inc2; if (p2 >= 1.0f) p2 -= 1.0f;
-            x[i] = c->m1 * vd_osc(c->w1, p1, c->inc1, c->pw, &rng) + c->m2 * vd_osc(c->w2, p2, c->inc2, c->pw, &rng);
+            x[i] = c->m1 * vd_osc(c->w1, p1, c->inc1, c->rinc1, c->pw, &rng) + c->m2 * vd_osc(c->w2, p2, c->inc2, c->rinc2, c->pw, &rng);
         }
         s->ph1 = p1; s->ph2 = p2;
     } else {
-        osc_add(x, &s->ph1, c->inc1, c->w1, c->pw, c->m1, &rng, m);
-        if (c->m2 > 0.0f) osc_add(x, &s->ph2, c->inc2, c->w2, c->pw, c->m2, &rng, m);
-        else { s->ph2 += c->inc2 * (float)m; s->ph2 -= (float)(int)s->ph2; }
+        osc_add(x, &s->ph1, c->inc1, c->rinc1, c->w1, c->pw, c->m1, &rng, m);
+        if (c->m2 > 0.0f) osc_add(x, &s->ph2, c->inc2, c->rinc2, c->w2, c->pw, c->m2, &rng, m);
+        else for (i = 0; i < m; i++) { s->ph2 += c->inc2; if (s->ph2 >= 1.0f) s->ph2 -= 1.0f; }
     }
     if (c->msub > 0.0f) {                             /* the square sub, an octave down */
-        float p = s->phs, a = c->msub, inc = c->incs;
+        float p = s->phs, a = c->msub, inc = c->incs, rinc = c->rincs;
         for (i = 0; i < m; i++) {
             float t2;
             p += inc; if (p >= 1.0f) p -= 1.0f;
             t2 = p + 0.5f; if (t2 >= 1.0f) t2 -= 1.0f;
-            x[i] += a * ((p < 0.5f ? 1.0f : -1.0f) + vd_blep(p, inc) - vd_blep(t2, inc));
+            x[i] += a * ((p < 0.5f ? 1.0f : -1.0f) + vd_blep(p, inc, rinc) - vd_blep(t2, inc, rinc));
         }
         s->phs = p;
-    } else { s->phs += c->incs * (float)m; s->phs -= (float)(int)s->phs; }
+    } else for (i = 0; i < m; i++) { s->phs += c->incs; if (s->phs >= 1.0f) s->phs -= 1.0f; }
     if (c->mnoise > 0.0f) { float a = c->mnoise; for (i = 0; i < m; i++) x[i] += a * vd_rand(&rng); }
     if (c->drive > 1.01f) { float d = c->drive, k = c->dnorm; for (i = 0; i < m; i++) x[i] = vd_soft(x[i] * d) * k; }
     {   /* the filter (TPT state-variable): LP24 is two low-passes, the resonance in the second */
@@ -144,16 +155,20 @@ void va_run(va_run_t *s, const va_cfg_t *c, float *ol, float *or_, uint32_t m)
 }
 
 /* ---------------------------------------------------------------------- FM */
-static inline float vd_ksin(uint32_t ph)
+static inline float vd_ksin(uint32_t ph)             /* the table, interpolated: the fraction is the phase's low 23 bits */
 {
     uint32_t i = ph >> 23;
-    float f = (float)(ph & 0x7FFFFFu) * (1.0f / 8388608.0f);
-    return vdsp_ktab[i] + (vdsp_ktab[i + 1] - vdsp_ktab[i]) * f;
+    vd_bits_t f;
+    f.u = 0x3F800000u | (ph & 0x7FFFFFu);                /* 1.fraction */
+    return vdsp_ktab[i] + (vdsp_ktab[i + 1] - vdsp_ktab[i]) * (f.f - 1.0f);
 }
+/* a modulation in turns (-16..16) as a phase: 48 + m puts 1/2^18 turn in the mantissa's last bit, so its low 18 bits
+ * are the fraction of a turn (rounded), with no conversion */
 static inline uint32_t vd_turns(float m)
 {
-    float f = m - (float)(int32_t)m;
-    return (uint32_t)(int32_t)(f * 2147483520.0f) * 2u;
+    vd_bits_t b;
+    b.f = (m > 15.9f ? 15.9f : m < -15.9f ? -15.9f : m) + 48.0f;
+    return (b.u & 0x3FFFFu) << 14;
 }
 
 void fm_run(fm_run_t *s, float *ol, float *or_, uint32_t m)
@@ -183,4 +198,36 @@ void fm_run(fm_run_t *s, float *ol, float *or_, uint32_t m)
     for (uint32_t i = 0; i < m; i++) { ol[i] += y[i] * gl; or_[i] += y[i] * gr; }
     s->ph[0] = p0; s->ph[1] = p1; s->ph[2] = p2; s->ph[3] = p3;
     s->e[0] = e0; s->e[1] = e1; s->e[2] = e2; s->e[3] = e3; s->fbz = fbz;
+}
+
+/* ------------------------------------------------------------------ chorus */
+/* a lane's chorus: its delay swept by a triangle, the left and right the two ways round; the delay in 16.16 fixed point,
+ * set every 16 samples (the only conversions) and stepped by an integer in between */
+void ch_run(float *b, uint32_t *wp, float *chp, float rate, float dep, float *ol, float *or_, uint32_t n)
+{
+    uint32_t w = *wp, k = 0;
+    float ph = *chp;
+    while (k < n) {
+        uint32_t len = n - k < 16u ? n - k : 16u, e = k + len;
+        float t0 = ph < 0.5f ? 4.0f * ph - 1.0f : 3.0f - 4.0f * ph, t1;
+        int32_t dl, dr, sl, sr;
+        ph += rate * (float)len; if (ph >= 1.0f) ph -= 1.0f;
+        t1 = ph < 0.5f ? 4.0f * ph - 1.0f : 3.0f - 4.0f * ph;
+        dl = (int32_t)((154.0f + t0 * dep) * 65536.0f); dr = (int32_t)((154.0f - t0 * dep) * 65536.0f);
+        sl = (int32_t)((t1 - t0) * dep * 65536.0f) / (int32_t)len; sr = -sl;
+        for (; k < e; k++) {
+            uint32_t pl = ((w + VDSP_CH_N) << 16) - (uint32_t)dl, pr = ((w + VDSP_CH_N) << 16) - (uint32_t)dr, il = pl >> 16, ir = pr >> 16;
+            vd_bits_t fl, fr;
+            float a, c;
+            b[w] = 0.5f * (ol[k] + or_[k]);
+            fl.u = 0x3F800000u | ((pl & 0xFFFFu) << 7); fr.u = 0x3F800000u | ((pr & 0xFFFFu) << 7);
+            a = b[il & (VDSP_CH_N - 1u)]; c = b[(il + 1u) & (VDSP_CH_N - 1u)];
+            ol[k] = 0.62f * (ol[k] + a + (c - a) * (fl.f - 1.0f));
+            a = b[ir & (VDSP_CH_N - 1u)]; c = b[(ir + 1u) & (VDSP_CH_N - 1u)];
+            or_[k] = 0.62f * (or_[k] + a + (c - a) * (fr.f - 1.0f));
+            w = (w + 1u) & (VDSP_CH_N - 1u);
+            dl += sl; dr += sr;
+        }
+    }
+    *wp = w; *chp = ph;
 }

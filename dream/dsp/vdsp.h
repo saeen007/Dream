@@ -17,6 +17,7 @@ typedef struct {
 typedef struct {
     int w1, w2, sync, ftype;
     float inc1, inc2, incs, pw;                      /* the steps (turns a sample), the pulse width */
+    float rinc1, rinc2, rincs;                       /* 1 / each step (the control rate divides, the samples multiply) */
     float m1, m2, msub, mnoise, drive, dnorm;        /* the mix; the drive (1: none) and its make-up */
     float a1, a2, a3, kres;                          /* the filter's coefficients */
     float gl, gr;                                    /* the voice's level, left and right */
@@ -33,5 +34,9 @@ typedef struct {
     int m0, m1, m2, car;
 } fm_run_t;
 void fm_run(fm_run_t *s, float *ol, float *or_, uint32_t m);
+
+/* a lane's chorus over its sound (lanes.c): b its VDSP_CH_N samples, w where it writes, chp the sweep (0..1) */
+#define VDSP_CH_N 512
+void ch_run(float *b, uint32_t *w, float *chp, float rate, float dep, float *ol, float *or_, uint32_t n);
 
 #endif

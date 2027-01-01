@@ -85,7 +85,7 @@ static int lane_nctl(int l) { return lane_eng[l] == E_FM ? NFP : NVP; }
 static const char *lane_page_name(int l, int pg) { return lane_eng[l] == E_FM ? FPAGE_NAME[pg % NFPAGE] : VPAGE_NAME[pg % NVPAGE]; }
 
 /* ------------------------------------------------------------- the render */
-#define LCH_N 512
+#define LCH_N VDSP_CH_N
 static float lch_buf[NML][LCH_N] PLAT_POOL;                   /* each lane's chorus (ANALOG's COLOUR: I, II, I+II) */
 static uint32_t lch_w[NML];
 static float lch_ph[NML];
@@ -117,29 +117,8 @@ static void lane_render(int l, float *ol, float *or_, uint32_t n)
     if (n > i) lane_part(l, ol + i, or_ + i, n - i);
     {   /* the chorus (ANALOG's): a delay swept one way left, the other right, Juno-style */
         int ch = lane_eng[l] == E_ANALOG ? lane_va[l].p[VP_CHORUS] & 3 : 0;
-        float *b = lch_buf[l], chp = lch_ph[l];
-        uint32_t w = lch_w[l];
-        if (ch) {
-            const float rate = (ch == 1 ? 0.51f : ch == 2 ? 0.83f : 1.9f) / SR, dep = (ch == 3 ? 0.0011f : 0.0019f) * SR;
-            for (uint32_t k = 0; k < n; k++) {
-                float tri, pl, pr, wl, wr, f;
-                uint32_t il, ir;
-                b[w] = 0.5f * (ol[k] + or_[k]);
-                chp += rate; if (chp >= 1.0f) chp -= 1.0f;
-                tri = chp < 0.5f ? 4.0f * chp - 1.0f : 3.0f - 4.0f * chp;
-                pl = (float)(w + LCH_N) - (154.0f + tri * dep);
-                pr = (float)(w + LCH_N) - (154.0f - tri * dep);
-                il = (uint32_t)pl; ir = (uint32_t)pr;
-                f = pl - (float)il;
-                wl = b[il & (LCH_N - 1u)] + (b[(il + 1u) & (LCH_N - 1u)] - b[il & (LCH_N - 1u)]) * f;
-                f = pr - (float)ir;
-                wr = b[ir & (LCH_N - 1u)] + (b[(ir + 1u) & (LCH_N - 1u)] - b[ir & (LCH_N - 1u)]) * f;
-                ol[k] = 0.62f * (ol[k] + wl);
-                or_[k] = 0.62f * (or_[k] + wr);
-                w = (w + 1u) & (LCH_N - 1u);
-            }
-            lch_w[l] = w; lch_ph[l] = chp;
-        }
+        if (ch) ch_run(lch_buf[l], &lch_w[l], &lch_ph[l], (ch == 1 ? 0.51f : ch == 2 ? 0.83f : 1.9f) / SR,
+                       (ch == 3 ? 0.0011f : 0.0019f) * SR, ol, or_, n);   /* (dsp/vdsp.c) */
     }
     for (uint32_t k = 0; k < 120 && 2u * k < n; k++) lane_scope[l][k] = ol[2u * k] + or_[2u * k];
 }

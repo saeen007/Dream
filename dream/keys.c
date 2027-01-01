@@ -112,6 +112,9 @@ static void keys_init(void)
     for (int l = 0; l < NML; l++) for (int i = 0; i < NFV; i++) kv[l][i].note = -1;
 }
 
+/* a stretch's length as a float, and 1 / it: tables, since the FM-1 converts and divides in software */
+static const float K_FLEN[9] = {0.0f, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f};
+static const float K_RLEN[9] = {0.0f, 1.0f, 0.5f, 0.33333333f, 0.25f, 0.2f, 0.16666667f, 0.14285714f, 0.125f};
 #define KTURN 4294967296.0f                           /* a step (in turns) into phase units (the operators: dsp/vdsp.c) */
 
 /* mono and legato: the keys held on each lane, as ANALOG keeps them */
@@ -232,7 +235,7 @@ static void fm_render(const fm_patch_t *pt, int l, float *ol, float *or_, uint32
             e0 = e[0]; e1 = e[1]; e2 = e[2]; e3 = e[3];
             if (gate > 0 && (gate -= (int32_t)len) <= 0) { gate = 0; for (int o = 0; o < 4; o++) if (k->st[o] < 3) k->st[o] = 3; }
             for (int o = 0; o < 4; o++) {               /* the envelopes, 8 samples on */
-                float x = e[o], fl = (float)len;
+                float x = e[o], fl = K_FLEN[len];
                 switch (k->st[o]) {
                 case 0: x += ar[o] * fl; if (x >= 1.0f) { x = 1.0f; k->st[o] = 1; } break;
                 case 1: x += (su[o] - x) * fm_minf(dc[o] * fl, 1.0f); if (fm_fabsf(x - su[o]) < 1e-4f) { x = su[o]; k->st[o] = 2; } break;
@@ -242,8 +245,11 @@ static void fm_render(const fm_patch_t *pt, int l, float *ol, float *or_, uint32
                 }
                 e[o] = x;
             }
-            de0 = (e[0] - e0) / (float)len; de1 = (e[1] - e1) / (float)len; de2 = (e[2] - e2) / (float)len; de3 = (e[3] - e3) / (float)len;
-            vp += 5.2f / SR * (float)len;
+            {   /* the ramps: no division per stretch (it is a software routine on the FM-1): a table of 1 / len */
+                const float r = K_RLEN[len];
+                de0 = (e[0] - e0) * r; de1 = (e[1] - e1) * r; de2 = (e[2] - e2) * r; de3 = (e[3] - e3) * r;
+            }
+            vp += 5.2f / SR * K_FLEN[len];
             if (vp >= 1.0f) vp -= 1.0f;
             k->inc += (k->inc_to - k->inc) * glide;
             inc = k->inc * (1.0f + vib * sin01(vp));
