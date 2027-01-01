@@ -109,7 +109,7 @@ static float k_vib[NKVL];                              /* each lane's vibrato ph
 static void keys_init(void)
 {
     vdsp_init();
-    for (int l = 0; l < NML; l++) for (int i = 0; i < NFV; i++) kv[l][i].note = -1;
+    for (int l = 0; l < NKVL; l++) for (int i = 0; i < NFV; i++) kv[l][i].note = -1;   /* the bench's lane too (the pool starts at 0: note 0, six voices sounding) */
 }
 
 /* a stretch's length as a float, and 1 / it: tables, since the FM-1 converts and divides in software */

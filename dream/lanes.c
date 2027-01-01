@@ -21,7 +21,7 @@ static uint8_t lane_pn[NML][NENG];                  /* each engine's patch: the 
 static uint8_t lane_edited[NML][NENG];              /* and whether it has changed since */
 #define LPN(l) lane_pn[l][lane_eng[l] % NENG]
 #define LEDIT(l) lane_edited[l][lane_eng[l] % NENG]
-static const uint8_t LANE_MAXV[NML] = {4, 6, 4, 4, 4};   /* the voices each lane may use (a unison note takes several) */
+static const uint8_t LANE_MAXV[NML] = {4, 4, 2, 3, 2};   /* the voices each lane may use (a unison note takes several): about 270 us a block each on the FM-1 */
 
 /* the ANALOG presets. Per control page: OSC 1 (wave, octave, width, PWM), OSC 2 (wave, semi, fine, sync), MIX (osc 1,
  * osc 2, sub, noise), FILTER (cutoff, reso, type, drive), FILTER ENV (ADSR), MOD (env, key, velo, LFO fade-in), AMP
