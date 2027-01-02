@@ -10,7 +10,7 @@
 
 #include <stddef.h>
 #define SONG_MAGIC 0x534F4E47u              /* "SONG" */
-#define SONG_VERSION 6u                      /* 6: clips up to 8 bars, the lanes' own presets; 5: the clips; 4: the engines */
+#define SONG_VERSION 7u                      /* 7: each lane's low cut */
 #define NSCENE 4
 #define NSONG 8
 typedef struct {
@@ -38,6 +38,7 @@ typedef struct {
     va_patch_t va[NML];                      /* every melodic lane's ANALOG patch */
     fm_patch_t fm[NML];                      /* and its FM patch */
     uint8_t clen[NSCENE][NML];               /* each clip's bars */
+    uint8_t lcut[NML];                       /* each lane's low cut */
     uint16_t ncn;
     cn_t cn[NCLIPN];                         /* every clip's notes */
     uint8_t rsv[8];
@@ -110,6 +111,7 @@ static void song_capture(void)
     for (int k = 0; k < NKIT; k++) for (int s = 0; s < NDRUM; s++) for (int p = 0; p < NPAR; p++) song.drm_par[k][s][p] = drm.par[k][s][p];
     for (int sc = 0; sc < NSCENE; sc++) for (int l = 0; l < NML; l++) song.clen[sc][l] = clen[sc][l];
     song.ncn = ncn;
+    for (int l = 0; l < NML; l++) song.lcut[l] = lane_lcut[l];
     for (int i = 0; i < NCLIPN; i++) song.cn[i] = i < ncn ? cn[i] : (cn_t){0};
 }
 static void song_apply(void)
@@ -129,6 +131,7 @@ static void song_apply(void)
     for (int k = 0; k < NKIT; k++) for (int s = 0; s < NDRUM; s++) for (int p = 0; p < NPAR; p++) drm.par[k][s][p] = (uint8_t)clamp(song.drm_par[k][s][p], 0, 100);
     for (int sc = 0; sc < NSCENE; sc++) for (int l = 0; l < NML; l++) clen[sc][l] = song.clen[sc][l] == 2 || song.clen[sc][l] == 4 || song.clen[sc][l] == 8 ? song.clen[sc][l] : 1;
     ncn = song.ncn <= NCLIPN ? song.ncn : NCLIPN;
+    for (int l = 0; l < NML; l++) lane_lcut[l] = (uint8_t)clamp(song.lcut[l], 0, 100);
     for (int i = 0; i < ncn; i++) { cn[i] = song.cn[i]; cn_fresh[i] = 0; }
     undo_ok = 0;
     scene_next = -1;

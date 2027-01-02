@@ -264,3 +264,20 @@ void vdsp_probe(int what)
     }
     vdsp_sink = acc;
 }
+
+/* ------------------------------------------------------------------ low cut */
+void vdsp_hp(float *st, float g, float *l, float *r, uint32_t n)
+{
+    const float k = 1.41421356f, a1 = vd_recip(1.0f + g * (g + k)), a2 = g * a1, a3 = g * a2;
+    float s1 = st[0], s2 = st[1], t1 = st[2], t2 = st[3];
+    for (uint32_t i = 0; i < n; i++) {
+        float x = l[i], v3 = x - s2, v1 = a1 * s1 + a2 * v3, v2 = s2 + a2 * s1 + a3 * v3;
+        s1 = 2.0f * v1 - s1; s2 = 2.0f * v2 - s2;
+        l[i] = x - k * v1 - v2;
+        x = r[i]; v3 = x - t2; v1 = a1 * t1 + a2 * v3; v2 = t2 + a2 * t1 + a3 * v3;
+        t1 = 2.0f * v1 - t1; t2 = 2.0f * v2 - t2;
+        r[i] = x - k * v1 - v2;
+    }
+    if (fm_fabsf(s1) + fm_fabsf(s2) + fm_fabsf(t1) + fm_fabsf(t2) < 1e-15f) s1 = s2 = t1 = t2 = 0.0f;
+    st[0] = s1; st[1] = s2; st[2] = t1; st[3] = t2;
+}

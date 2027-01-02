@@ -84,4 +84,7 @@ void ch_run(float *b, uint32_t *w, float *chp, float rate, float dep, float *ol,
 
 void vdsp_probe(int what);                          /* 8 kinds of operation, 256 each (the BENCH) */
 
+/* a lane's low cut: 12 dB an octave (state-variable, Butterworth), g = tan(pi f / SR); st: four floats */
+void vdsp_hp(float *st, float g, float *l, float *r, uint32_t n);
+
 #endif

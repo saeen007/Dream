@@ -1025,17 +1025,23 @@ static void draw_mix(uint32_t now)
                 cv_text((int32_t)cx - text_w(&FONT_XS, v) / 2, 134, &FONT_XS, v, C_INK);
             }
         }
-        if (S0 + SH > 152) {                                      /* the rhythm: its name, its bar */
-            const char *pn = lane_pat_name(l, lane_pat(l));
+        if (S0 + SH > 152) {                                      /* the low cut: its frequency, its curve */
+            char lc[24];
             glass_panel(6, 154, 228, 80, c);
-            cv_text(14, 158, &FONT_XS, lane_npat(l) ? "RHYTHM  (PRESET)" : "NOTES", C_SOFT);
-            cv_text(14, 174, &FONT_XS, pn, c);
-            for (int k = 0; k < NSTEP; k++) {
-                int32_t x = 14 + k * 13, h, kind = lane_cell(l, k, &h), ph = clk.run && clk.step == k;
-                box(x, 226, 10, 2, (k & 3) == 0 ? RGB(75, 22, 112) : RGB(42, 14, 74), 256);
-                if (ph) box(x, 194, 10, 30, c, 40);
-                if (kind == 3) box(x - 3, 220 - h * 2, 13, 2, c, 190);
-                else if (kind) box(x, 220 - h * 2 - (kind == 2 ? 7 : 4), 10, kind == 2 ? 7 : 4, c, ph ? 256 : 200);
+            cv_text(14, 158, &FONT_XS, "LOW CUT  (PRESET)", C_SOFT);
+            lc[0] = 0;
+            if (l >= NML) cat(lc, "-");
+            else if (lane_lcut[l]) { catn(lc, (int32_t)lcut_hz(lane_lcut[l])); cat(lc, " HZ"); } else cat(lc, "OFF");
+            cv_text(14, 174, &FONT_XS, lc, c);
+            {   /* the response, 20 Hz .. 20 kHz across: flat above the cut, 12 dB an octave below */
+                float fc = l < NML && lane_lcut[l] ? lcut_hz(lane_lcut[l]) : 1.0f;
+                for (int32_t x = 0; x < 212; x++) {
+                    float f = 20.0f * vd_exp2((float)x * (9.97f / 212.0f)), rr = f / fc, r4 = rr * rr * rr * rr;
+                    float mag = r4 / (1.0f + r4);                             /* |H|^2 of a Butterworth high-pass */
+                    int32_t y = 224 - (int32_t)(mag * 30.0f);
+                    box(14 + x, y, 1, 2, c, 230);
+                    if (y < 224) box(14 + x, y + 2, 1, 224 - y - 2, c, 40);
+                }
             }
         }
         finish_strip();
@@ -1352,10 +1358,12 @@ static void knob(int e, int32_t d)
     if (ui.stage == ST_MIX) {                                     /* MIX: the lane's level, pan, sends, rhythm */
         int l = lane_sel;
         if (e == EN_SELECT) { lane_sel = (uint8_t)clamp((int32_t)lane_sel + st, 0, NLANE - 1); app_say("MIX", LANE_NAME[lane_sel]); return; }
-        if (e == EN_PRESET || e == EN_ALGO) {
-            if (!lane_npat(l)) { app_say(LANE_NAME[l], "OWN NOTES"); return; }
-            lane_set_pat(l, lane_pat(l) + st);
-            app_say(LANE_NAME[l], lane_pat_name(l, lane_pat(l)));
+        if (e == EN_PRESET || e == EN_ALGO) {                      /* the lane's low cut */
+            if (l >= NML) { app_say("LOW CUT", "THE MELODIC LANES"); return; }
+            lane_lcut[l] = (uint8_t)clamp((int32_t)lane_lcut[l] + d * 2, 0, 100);
+            if (lane_lcut[l]) { catn(v, (int32_t)lcut_hz(lane_lcut[l])); cat(v, " HZ"); } else cat(v, "OFF");
+            song_dirty = 1;
+            app_say("LOW CUT", v);
             return;
         }
         if (e == EN_K1) { uint8_t *u = lane_level(l); *u = (uint8_t)clamp((int32_t)*u + d * 2, 0, 100); catn(v, *u); app_say("LEVEL", v); }
@@ -1863,6 +1871,7 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "eng")) *got = lane_eng[sound_lane()];
     else if (!strcmp(what, "spage")) *got = ui.spage;
     else if (!strcmp(what, "ncn")) *got = ncn;
+    else if (!strcmp(what, "lcut")) *got = lane_sel < NML ? lane_lcut[lane_sel] : -1;
     else if (!strcmp(what, "chordnotes")) { int c = 0, lo = 127; for (int i = 0; i < NFV; i++) if (kv[LN_CHORD][i].note >= 0 && kv[LN_CHORD][i].st[0] < 3) { c++; if (kv[LN_CHORD][i].note < lo) lo = kv[LN_CHORD][i].note; } *got = c == 4 ? lo : -c; }
     else if (!strcmp(what, "cpreset")) *got = LPN(LN_CHORD);
     else if (!strcmp(what, "pos100")) *got = (int)(clk_pos0 * 100.0f);

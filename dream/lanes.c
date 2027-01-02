@@ -47,6 +47,12 @@ static const struct { const char *name; va_patch_t p; } VAPS[NVAPS] = {
     {"ARP PLUCK",     {{1, 2, 40, 0,   0, 36, 50, 0,  70, 30, 0, 0,   40, 35, 0, 0,   0, 45, 0, 30,    78, 50, 40, 0,   0, 50, 0, 45,    50, 0, 0, 0,   0, 0, 0, 0,   2, 10, 10, 70}}},
     {"CRYSTAL ARP",   {{3, 3, 0, 0,    2, 43, 50, 0,  70, 40, 0, 0,   80, 0, 1, 0,    0, 50, 30, 50,   50, 0, 0, 0,     0, 55, 20, 60,   50, 0, 0, 0,   0, 0, 0, 0,   2, 10, 10, 70}}},
 };
+/* each lane's low cut, so the lanes don't pile up below (0 off; 1..100: 20 Hz to 640 Hz); and its filter's state */
+static uint8_t lane_lcut[NML] = {63, 73, 12, 78, 69};
+static const uint8_t LCUT0[NML] = {63, 73, 12, 78, 69};   /* CHORD 180 Hz, PAD 250, BASS 30, ARP 300, LEAD 220 */
+static float lane_hp[NML][4];
+static float lcut_hz(int v) { return 20.0f * vd_exp2((float)v * 0.05f); }
+
 /* a lane's own presets (made for it, either engine: ANALOG's 40 controls, FM's first 28); lanes without their own
  * list still use the two engines' lists above */
 typedef struct { const char *name; uint8_t eng; uint8_t p[NVP]; } lpreset_t;
@@ -188,6 +194,7 @@ static int fm_preset(const char *name) { for (int i = 0; i < NKP; i++) if (name_
  * Each lane's other engine starts from a sound that suits it too */
 static void lanes_sound_defaults(void)
 {
+    for (int l = 0; l < NML; l++) lane_lcut[l] = LCUT0[l];
     static const char *const VA0[NML] = {"POLY STAB", "JUNO PAD", "MOOG BASS", "ARP PLUCK", "NEON SAW"};
     static const char *const FM0[NML] = {"DX RHODES", "FM PAD", "DX BASS", "GLASS EP", "PLUCK"};
     static const uint8_t ENG0[NML] = {E_FM, E_ANALOG, E_ANALOG, E_FM, E_ANALOG};
@@ -249,6 +256,7 @@ static void lane_render(int l, float *ol, float *or_, uint32_t n)
         if (ch) ch_run(lch_buf[l], &lch_w[l], &lch_ph[l], (ch == 1 ? 0.51f : ch == 2 ? 0.83f : 1.9f) / SR,
                        (ch == 3 ? 0.0011f : 0.0019f) * SR, ol, or_, n);   /* (dsp/vdsp.c) */
     }
+    if (lane_lcut[l]) vdsp_hp(lane_hp[l], vd_tan(lcut_hz(lane_lcut[l]) * (3.14159265f / SR)), ol, or_, n);   /* the low cut */
     for (uint32_t k = 0; k < 120 && 2u * k < n; k++) lane_scope[l][k] = ol[2u * k] + or_[2u * k];
 }
 static int lane_voices(int l) { return va_voices(l) + fm_voices(l); }

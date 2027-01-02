@@ -17,7 +17,7 @@ static const char *const FX_NAME[NFX] = {"TIME", "FEEDBK", "TONE", "MIX", "SIZE"
                                          "NIGHT", "D>REV", "WIDTH", "-", "LEAD D", "LEAD R", "CHD D", "CHD R"};
 #define NFXPAGE 7
 static const char *const FX_PAGE[NFXPAGE] = {"DELAY", "REVERB", "TAPE", "SENDS", "SENDS 2", "MASTER", "SENDS 3"};
-static uint8_t fxp[NFX] = {2, 40, 45, 45, 70, 55, 30, 45, 25, 20, 0, 30, 25, 55, 10, 30, 0, 5, 35, 45, 40, 40, 55, 0, 30, 40, 25, 45};
+static uint8_t fxp[NFX] = {2, 40, 45, 45, 70, 55, 30, 45, 25, 20, 0, 30, 25, 40, 10, 15, 0, 0, 35, 40, 40, 40, 55, 0, 30, 40, 25, 35};   /* (the sends kept down: a clear mix) */
 #define NDTIME 6
 static const char *const DTIME_NAME[NDTIME] = {"1/16", "1/8", "1/8.", "1/4", "1/4.", "1/2"};
 static const float DTIME_BEATS[NDTIME] = {0.25f, 0.5f, 0.75f, 1.0f, 1.5f, 2.0f};
@@ -123,7 +123,7 @@ static void fx_process(float *l, float *r, const float *dsl, const float *dsr, c
         }
         {   /* the reverb, every sample: the low cut, pre-delay, the diffusers, eight lines */
             float x = rvs[i] + d2r * 0.5f * (fx.hold_d[0] + fx.hold_d[1]), y[RV_NL], sum = 0.0f, m0, m1, wl, wr;
-            fx.rhp += (x - fx.rhp) * 0.021f;           /* (~150 Hz) */
+            fx.rhp += (x - fx.rhp) * 0.042f;           /* (~300 Hz: the low end stays dry) */
             x -= fx.rhp;
             rv_pb[fx.pw] = x;
             x = rv_pb[(fx.pw + RV_PRE - pre) % RV_PRE];

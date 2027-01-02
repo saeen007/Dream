@@ -96,7 +96,7 @@ wait 50
 expect pan 22
 turn PRESET 1
 wait 50
-expect cpat 4
+expect lcut 65
 shot lanes_mix.png
 turn SELECT 2
 wait 50
